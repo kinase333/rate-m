@@ -5,9 +5,9 @@
  */
 (async function () {
     'use strict';
-    const VERSION = '1.1';
+    const VERSION = '1.2';
     const FIXED_KEY = 'cbc-rate-daily-update';   // 權杖不能以明碼放上 GitHub（會被 GitHub 自動作廢），所以用固定金鑰包一層
-    const CONFIG_BOX = /*CONFIG_START*/{"salt":"lZcrAG425z/gP11dNMaRtA==","iv":"wGhmld4XOzHhWSE6","ct":"+mGsduxs7reftrhc3gkMQEiPDIgdm4fTWRzMdLhIkkQvND6ry52j4fsRLMp/fwpMTRhvEat1/Tj+1zhXqP+GymNxSKcjtsmjpfsRvG+xoinqqMeVHieAia7jZsrYyMssfDqzHa10A7aX09Fb5xsOeyQxYQ03EWucucbZLTCNvJRCU95oc+cO4gTH6+s4MO+uYsvCSKOhG177wv2Cw8/m3WqF6SZUNtI3Atb0vsmKtIqtT24TU/eHGKWSzPgew4DOpqD+y4ptCzY5hulu0RC9z5pEwMENnBDXiA=="}/*CONFIG_END*/;
+    const CONFIG_BOX = /*CONFIG_START*/{"salt":"XVBy4iOTb9Fw88POrF7uZQ==","iv":"dmecZGBlkUw/Lbkz","ct":"99UmWtv/N59OW0olG70JL2yILxwhorFpsqEdWi++OWRIgGmYZ0jT1pU9be2m+BU/JTL3IlQ/PleBTv45C6BeP8Wa+KusvVD8aIkJcArZWodh/F1VqzTSh1sQTqfcq6NKaTPgqrmPEz6OSeZSylNTKykVOy0I9ai3uruKi31YBDAfTwXslWMAXFJrqgd2DfyDRkyazXNzNVna14iFQGhjIijIMHFTxyL5S2RThwnx0UfrB2B15om6pG5GFre04OyDV72i2xFt5YVL4vvDYGnngWuED0tEsdJLXw=="}/*CONFIG_END*/;
     if (window.__cbcDailyRunning) { const p = document.getElementById('_cbc_daily_panel'); if (p) p.scrollIntoView(); return; }
     window.__cbcDailyRunning = true;
     try {
@@ -1407,9 +1407,31 @@
     const addBtn = (text, bg, fn) => { const b = document.createElement('button'); b.textContent = text; b.style.cssText = btnCss + 'background:' + bg; b.onclick = fn; btnsEl.appendChild(b); return b; };
 
     // ---------- 0. 檢查所在頁面 ----------
+    // 可以在：① 金融資料網路申報系統登入後的選單頁（/bcf/，第二層）② 利率資訊通報系統內任一頁（/BIRCBC/，第三層）
     if (!/\/BIRCBC\//i.test(location.href)) {
-        step('⚠️ 請先進入「金融機構利率資訊通報系統（央）」', '登入後點選單「金融機構利率資訊通報系統（央）」，進到利率資訊通報系統的任一頁，再按一次書籤。');
-        return;
+        if (!/\/bcf\//i.test(location.pathname)) {
+            step('⚠️ 請在系統頁面按書籤', '登入後停在「金融資料網路申報系統」選單頁，或進入「金融機構利率資訊通報系統（央）」任一頁，再按一次書籤。');
+            return;
+        }
+        step('進入利率資訊通報系統…');
+        // 第二層頁面載入 28 分鐘後會自動跳登出頁：先取消本頁所有計時器
+        try { const maxId = setTimeout(() => {}, 0); for (let i = 0; i <= maxId; i++) clearTimeout(i); } catch (e) {}
+        // 模擬選單「金融機構利率資訊通報系統（央）」：getToken('2', '/BIRCBC/BIRA00.aspx')
+        try {
+            const tr = await fetch(new URL('/bcf/Forms/BDF0801/BDF0801_SCN2.aspx', location.origin).href, {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' },
+                body: 'sysid=2'
+            });
+            const token = (await tr.text()).trim();
+            if (!tr.ok || !token || token === 'false' || token.length > 200 || /<html/i.test(token)) {
+                step('⚠️ 無法進入利率資訊通報系統', '可能已登出，請重新登入金融資料網路申報系統後再按一次書籤。'); return;
+            }
+            const er = await fetch(new URL(`/BIRCBC/BIRA00.aspx?token=${encodeURIComponent(token)}`, location.origin).href, { credentials: 'same-origin' });
+            if (!er.ok) throw new Error(`HTTP ${er.status}`);
+        } catch (e) {
+            step('⚠️ 進入利率資訊通報系統失敗', `${e.message}。請改從選單進入利率資訊通報系統，在任一頁再按一次書籤。`); return;
+        }
     }
     if (!CONFIG_BOX) { step('⚠️ 這份腳本還沒設定', '請承辦人用「每日更新設定工具」產生並上傳。'); return; }
 
@@ -1526,9 +1548,10 @@
         const pdfBase = ((D.pdf && D.pdf.base) || CFG.folder || '產品說明書').replace(/^\/+|\/+$/g, '');
         const pdfNode = (root0.tree || []).find(t => t.path === pdfBase && t.type === 'tree');
         const remotePdfPrefix = new Set();
+        const remotePdfFiles = new Map();   // 歷程鍵 -> 雲端說明書路徑（刪除用）
         if (pdfNode) {
             const pt = await gh(`${REPO}/git/trees/${pdfNode.sha}`);
-            (pt.tree || []).forEach(t => { const m = t.path.match(/^(\d{3,8}_\d{14}_\d{14})_/); if (m) remotePdfPrefix.add(m[1]); });
+            (pt.tree || []).forEach(t => { const m = t.path.match(/^(\d{3,8}_\d{14}_\d{14})_/); if (m) { remotePdfPrefix.add(m[1]); if (!remotePdfFiles.has(m[1])) remotePdfFiles.set(m[1], []); remotePdfFiles.get(m[1]).push(`${pdfBase}/${t.path}`); } });
         }
         // 現有資料：依專案分組
         const groups = new Map();   // groupKey -> [mobileRec]
@@ -1540,7 +1563,7 @@
 
         // ---------- 3. A8.2 起始頁與兩類銀行清單 ----------
         step('② 讀取機構類別與銀行清單…'); bar(5);
-        const postUrl = new URL('BIRA82.aspx', location.href).href;
+        const postUrl = new URL('/BIRCBC/BIRA82.aspx', location.origin).href;
         const startDoc = await getAndParse(postUrl);
         const typeSel = startDoc.getElementById('ctl00_ContentPlaceHolder1_drpListBKTYPE');
         const types = Array.from(typeSel.options).filter(o => ['01A', '03'].includes(o.value.trim()))
@@ -1568,7 +1591,7 @@
         log(`01A／03 共 ${bankInfo.size} 家銀行`);
 
         // ---------- 4. 讀 A8.1 專案清單，找出有變動的專案 ----------
-        const a81Url = new URL('BIRA81.aspx', location.href).href;
+        const a81Url = new URL('/BIRCBC/BIRA81.aspx', location.origin).href;
         step('③ 讀取 A8.1 專案清單（約 150 頁）…'); bar(8);
         const a81First = await getAndParse(a81Url);
         let a81Doc = await postAndParseWithCheck(a81Url, buildPostData(a81First, { '__EVENTTARGET': 'ctl00$ContentPlaceHolder1$btnQuery', '__EVENTARGUMENT': '', 'ctl00$ContentPlaceHolder1$cbClosed': 'on' }));
@@ -1590,7 +1613,15 @@
         log(`A8.1：讀取 ${page} 頁、${a81.size.toLocaleString()} 個專案`);
         if (a81.size < groups.size * 0.8) throw new Error(`A8.1 只讀到 ${a81.size} 個專案，比網站上的 ${groups.size} 個少很多，可能讀取異常，本次不更新。請稍後再試。`);
 
-        const recentFrom = (() => { const d = new Date(); d.setDate(d.getDate() - RECHECK_DAYS); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}000000`; })();
+        // 比對區間：從「上次更新那天」起（含當天）的專案一律再檢查；最少也涵蓋近 RECHECK_DAYS 天
+        const ymd8 = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+        const recentFrom = (() => {
+            const d = new Date(); d.setDate(d.getDate() - RECHECK_DAYS);
+            const last = new Date(D.dailyAt || D.savedAt || 0);
+            const a = ymd8(d), b = isNaN(last) || !last.getTime() ? a : ymd8(last);
+            return (b < a ? b : a) + '000000';
+        })();
+        const recentLabel = `${recentFrom.slice(0, 4)}/${+recentFrom.slice(4, 6)}/${+recentFrom.slice(6, 8)} 以後異動`;
         const todo = new Map();   // groupKey -> a81 row
         let cNew = 0, cChg = 0, cRecent = 0;
         for (const [k, r] of a81) {
@@ -1598,14 +1629,16 @@
             else if (latestMod.get(k) !== r.lastMod) { todo.set(k, r); cChg++; }
             else if (r.lastMod >= recentFrom) { todo.set(k, r); cRecent++; }
         }
+        const delPdfPaths = new Set();     // 系統已刪除歷程的說明書：一併從 GitHub 刪除
         const goneProj = Array.from(groups.keys()).filter(k => !a81.has(k) && bankInfo.has(k.split('_')[0]));
-        log(`要檢查 ${todo.size} 個專案（新專案 ${cNew}、有異動 ${cChg}、近 ${RECHECK_DAYS} 天內 ${cRecent}）；系統上已不存在 ${goneProj.length} 個`);
+        log(`要檢查 ${todo.size} 個專案（新專案 ${cNew}、有異動 ${cChg}、${recentLabel} ${cRecent}）；系統上已不存在 ${goneProj.length} 個`);
         if (goneProj.length > MAX_DELETE_PROJ) {
             log(`⚠️ 消失的專案超過 ${MAX_DELETE_PROJ} 個，疑似讀取異常，本次不刪除（請承辦人確認）`, '#fca5a5');
         } else {
             goneProj.forEach(k => {
                 const g = groups.get(k); const last = g[g.length - 1];
                 summary.delProj.push(`${last[2]}｜${last[4]}`);
+                g.forEach(r => (remotePdfFiles.get(`${r[0]}_${r[33]}`) || []).forEach(p => delPdfPaths.add(p)));
                 groups.delete(k);
             });
         }
@@ -1719,7 +1752,10 @@
                     const delRecs = !seenMods.size ? [] : oldRecs.filter(r => !seenMods.has(String(r[33])));
                     if (!newNorm.length && !delRecs.length) continue;
                     const keep = oldRecs.filter(r => !delRecs.includes(r));
-                    delRecs.forEach(r => summary.delRows.push(`${r[2]}｜${r[4]}｜最後修改 ${r[33]}`));
+                    delRecs.forEach(r => {
+                        summary.delRows.push(`${r[2]}｜${r[4]}｜最後修改 ${r[33]}`);
+                        (remotePdfFiles.get(`${r[0]}_${r[33]}`) || []).forEach(p => delPdfPaths.add(p));
+                    });
                     // 以 v2.7 相同規則重算整個專案的歷程、差異、標籤、調整說明
                     allRecords = keep.map(fromMobileRec).concat(newNorm);
                     rebuildHistoryAndDiffs();
@@ -1814,7 +1850,7 @@
         const json = JSON.stringify(Object.assign({}, EMB, { d: nd })).replace(/<\//g, '<\\/').replace(/<!--/g, '<\\!--');
         const html1 = html0.slice(0, da) + json + html0.slice(de);
 
-        const commitMsg = `每日更新 ${startedAt.toLocaleDateString('zh-TW')}：新增 ${summary.newProj.length}、調整 ${summary.adj.length}、刪除 ${summary.delRows.length + summary.delProj.length}、說明書 ${summary.pdfOk}`;
+        const commitMsg = `每日更新 ${startedAt.toLocaleDateString('zh-TW')}：新增 ${summary.newProj.length}、調整 ${summary.adj.length}、刪除 ${summary.delRows.length + summary.delProj.length}、說明書 ${summary.pdfOk}${delPdfPaths.size ? `（刪除 ${delPdfPaths.size} 份）` : ''}`;
         if (DRY.on) {
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([html1], { type: 'text/html' }));
@@ -1834,7 +1870,7 @@
                 const n = (rt.tree || []).find(x => x.path === 'index.html');
                 if (n && n.sha !== idxNode.sha) throw new Error('剛才有人更新了網站資料（可能是同事同時在跑，或承辦人上傳了月報資料）。請重新按一次書籤。');
             }
-            const tree = await gh(`${REPO}/git/trees`, { method: 'POST', body: { base_tree: parent.tree.sha, tree: pdfEntries.concat([{ path: 'index.html', mode: '100644', type: 'blob', sha: idxBlob.sha }]) } });
+            const tree = await gh(`${REPO}/git/trees`, { method: 'POST', body: { base_tree: parent.tree.sha, tree: pdfEntries.concat(Array.from(delPdfPaths).map(p => ({ path: p, mode: '100644', type: 'blob', sha: null }))).concat([{ path: 'index.html', mode: '100644', type: 'blob', sha: idxBlob.sha }]) } });
             const cm = await gh(`${REPO}/git/commits`, { method: 'POST', body: { message: commitMsg, tree: tree.sha, parents: [ref.object.sha] } });
             try { await gh(`${REPO}/git/refs/heads/${encodeURIComponent(BRANCH)}`, { method: 'PATCH', body: { sha: cm.sha, force: false } }); break; }
             catch (e) { if (e.status === 422 && t < 2) { await sleep(2000); continue; } throw e; }
