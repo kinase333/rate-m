@@ -1,18 +1,18 @@
 /* 手機版每日更新（專案利率）
  * 用法：在「金融機構利率資訊通報系統（央）」任一頁按書籤「更新手機版」。
- * 流程：讀 GitHub 上的網站資料 → A8.1 找出有變動的專案 → A8.2 只抓新歷程與產品說明書 → 以電腦版 v2.7 相同規則重算 → 更新 index.html。
+ * 流程：讀 GitHub 上的網站資料 → A8.1 找出有變動的專案 → A8.2 只抓新歷程與產品說明書 → 以電腦版（v3.7）相同規則重算 → 更新 index.html。
  * 由「每日更新設定工具」填入加密設定後上傳到 GitHub，請勿手動修改 CONFIG_BOX。
  */
 (async function () {
     'use strict';
-    const VERSION = '1.2';
+    const VERSION = '1.3';
     const FIXED_KEY = 'cbc-rate-daily-update';   // 權杖不能以明碼放上 GitHub（會被 GitHub 自動作廢），所以用固定金鑰包一層
-    const CONFIG_BOX = /*CONFIG_START*/{"salt":"0O1EDOSc964eTjJLt2G/Tw==","iv":"e+TGQTBIiL61lnGf","ct":"q1/KRRAGZYyyLjYDaqFgUJ/fTsPV3idXDAzQsPEBk1J5h0pOvNuycpZNReacZu2gJGZa/+7PaHcgMuL8x/0YR7C9K3op6iathXksG78TtRqUg7A9A6chhZI4t/0lUHSe3jLFnGzxtJsNIYpjU+hEp1AoTMqkicegNtCIaoieVC5lwEEXKuzxbICpOPtBwb4oZEvj6cOqvvCLz/ixjTtO9qCqCFmKK+C1gRNZDssFkdVwKzJiBp69/mUL/ISPwBPd7sd3WuebfX0vwDh4qTLkpFLRNDwsHFHWfA=="}/*CONFIG_END*/;
+    const CONFIG_BOX = /*CONFIG_START*/{"salt":"dVE6+ypvu3voDnpJKmxN2g==","iv":"n9DvtwRcXSPnzBrl","ct":"7vuAMHkOwE/fEpSR6nDDsj6d/9ur4IEG9croTUDGxRznhSeyYXzhdgGil/vSfoOrOYY2n752xXdWExM4s3z4ZEMbJPESS7z35uKc2bV6qdCM5P0AJsyPI3FKXf3HLnJ/NsNQeF1boga0hFl+MeEc9Ufj1BlQFZbKeRbBTb2zsjKx3Y1pb4n/XYkrw52kxSj27uFxmAw5a+W4Zjv7JsYM7DQyDvzty2k51sV/zeYTuA5Ebr/HN97j3IBk/KYT2ejslGlIXnIP6KpERIxa3pGj8wVdqLA16b/LcA=="}/*CONFIG_END*/;
     if (window.__cbcDailyRunning) { const p = document.getElementById('_cbc_daily_panel'); if (p) p.scrollIntoView(); return; }
     window.__cbcDailyRunning = true;
     try {
 
-    // ==================== 電腦版 v2.7 資料計算規則（原樣移植） ====================
+    // ==================== 電腦版 v3.7 資料計算規則（原樣移植） ====================
       var BANK_MAP = {
         "0040000": "臺銀", "0050000": "土銀", "0060000": "合庫", "0070000": "一銀",
         "0080000": "華銀", "0090000": "彰銀", "0110000": "上海商銀", "0120000": "台北富邦",
@@ -674,7 +674,7 @@
         return { ...fallbackRes, formattedContent: ensureBulletNewlines(cleanFluffAndNormalizeTerms(fallbackRes.formattedContent)), stepCount: monthAdjs.length };
       }
 
-      // 依 v2.7 的 rebuildHistoryAndDiffs 為一組 allRecords 重算歷程
+      // 依 v3.7 的 rebuildHistoryAndDiffs 為一組 allRecords 重算歷程
       var allRecords = [], projectGroups = new Map();
       function parseTxtContent(text) {
         const records = [];
@@ -761,6 +761,7 @@
             interestWay: interestWayObj.main, interestWayDesc: interestWayObj.desc,
             highestRate: fieldMap['最高優惠利率(%)'] || '', projectTarget: fieldMap['專案目標金額(億元)'] || '無目標金額',
             userName, userPhone, managerName, managerPhone, modifyDesc: modifyDesc || '無', validDateRaw: validDateRaw || '無',
+            closeStatus: (fieldMap['結案狀態'] || '').trim(),
           }));
         }
         return records;
@@ -1527,7 +1528,7 @@
     const stopBtn = addBtn('⏸ 停止（已抓到的仍會更新上去）', '#b91c1c', () => { isStopped = true; stopBtn.disabled = true; stopBtn.textContent = '正在停止…'; });
 
     const startedAt = new Date();
-    const summary = { newProj: [], adj: [], delRows: [], delProj: [], pdfOk: 0, pdfNo: 0, pdfFail: 0, fail: [], checked: 0 };
+    const summary = { early: [], newProj: [], adj: [], delRows: [], delProj: [], pdfOk: 0, pdfNo: 0, pdfFail: 0, fail: [], checked: 0 };
     let sessionExpired = false;
 
     try {
@@ -1756,7 +1757,7 @@
                         summary.delRows.push(`${r[2]}｜${r[4]}｜最後修改 ${r[33]}`);
                         (remotePdfFiles.get(`${r[0]}_${r[33]}`) || []).forEach(p => delPdfPaths.add(p));
                     });
-                    // 以 v2.7 相同規則重算整個專案的歷程、差異、標籤、調整說明
+                    // 以電腦版相同規則重算整個專案的歷程、差異、標籤、調整說明
                     allRecords = keep.map(fromMobileRec).concat(newNorm);
                     rebuildHistoryAndDiffs();
                     const rebuilt = allRecords.map(toMobileRec);
@@ -1805,7 +1806,30 @@
         }
 
         // ---------- 6. 組合新的網站資料 ----------
-        const anyChange = changedGroups.size || summary.delProj.length;
+        // ---------- 提前結案（與電腦版 v3.7 相同規則）----------
+        // A8.1 顯示已結案、但迄日未到或無迄日的專案，以「第一次看到已結案的統計月份」為結束月份；
+        // 每日更新期間的統計月份 = 月報月份的下一個月（下次月報時電腦版會記成同一個月）
+        const newEarly = {};
+        let earlyAdded = 0, earlyRemoved = 0;
+        {
+            const tm = D.targetMonth || '';
+            const T6 = tm ? (+tm.slice(0, 4)) * 100 + (+tm.slice(5, 7)) : 0;
+            const seenNew = T6 % 100 === 12 ? (Math.floor(T6 / 100) + 1) * 100 + 1 : T6 + 1;
+            const oldEarly = D.earlyEnd || {};
+            groups.forEach((g, k) => {
+                const a = a81.get(k);
+                if (!a) { if (oldEarly[k]) newEarly[k] = oldEarly[k]; return; }   // A8.1 沒讀到：維持原狀
+                if (String(a.closed).trim().toUpperCase() !== 'Y' || !T6) return;
+                const last = g.reduce((m, r) => (r[25] > m[25] || (r[25] === m[25] && (r[32] || 0) > (m[32] || 0)) ? r : m), g[0]);
+                const e = (!last[18] || last[18] >= 99991231) ? 999912 : Math.floor(last[18] / 100);
+                if (e > T6) newEarly[k] = oldEarly[k] ? Math.min(e, oldEarly[k]) : Math.min(e, seenNew);
+            });
+            Object.keys(newEarly).forEach(k => { if (!oldEarly[k]) { earlyAdded++; const g = groups.get(k); summary.early.push(`${g[0][2]}｜${g[g.length - 1][4]}（結束月份 ${Math.floor(newEarly[k] / 100) - 1911}/${newEarly[k] % 100}）`); } });
+            Object.keys(oldEarly).forEach(k => { if (!newEarly[k]) earlyRemoved++; });
+        }
+        const earlyChanged = (() => { const o = D.earlyEnd || {}, ka = Object.keys(newEarly), kb = Object.keys(o); return ka.length !== kb.length || ka.some(k => newEarly[k] !== o[k]); })();
+        if (earlyAdded || earlyRemoved) log(`提前結案：新增 ${earlyAdded}、取消 ${earlyRemoved}`);
+        const anyChange = changedGroups.size || summary.delProj.length || earlyChanged;
         if (!anyChange) {
             bar(100);
             step(isStopped ? '⏸ 已停止，沒有新資料' : '✅ 網站已是最新', `檢查了 ${summary.checked} 個專案，沒有新增、調整或刪除。`);
@@ -1825,6 +1849,7 @@
         nd.baseSavedAt = D.baseSavedAt || D.savedAt;   // 每月主檔的存檔時間
         nd.savedAt = new Date().toISOString();
         nd.dailyAt = nd.savedAt;
+        nd.earlyEnd = newEarly;
         // 月報月份之後的各月新增／調整件數依紀錄重算（月報月份以前維持月報數字）
         try {
             const h = cbcSec.computeHist(newRecs, null, '', {});
@@ -1850,7 +1875,7 @@
         const json = JSON.stringify(Object.assign({}, EMB, { d: nd })).replace(/<\//g, '<\\/').replace(/<!--/g, '<\\!--');
         const html1 = html0.slice(0, da) + json + html0.slice(de);
 
-        const commitMsg = `每日更新 ${startedAt.toLocaleDateString('zh-TW')}：新增 ${summary.newProj.length}、調整 ${summary.adj.length}、刪除 ${summary.delRows.length + summary.delProj.length}、說明書 ${summary.pdfOk}${delPdfPaths.size ? `（刪除 ${delPdfPaths.size} 份）` : ''}`;
+        const commitMsg = `每日更新 ${startedAt.toLocaleDateString('zh-TW')}：新增 ${summary.newProj.length}、調整 ${summary.adj.length}、刪除 ${summary.delRows.length + summary.delProj.length}、說明書 ${summary.pdfOk}${summary.early.length ? `、提前結案 ${summary.early.length}` : ''}${delPdfPaths.size ? `（刪除 ${delPdfPaths.size} 份）` : ''}`;
         if (DRY.on) {
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([html1], { type: 'text/html' }));
@@ -1892,6 +1917,7 @@
         if (summary.newProj.length) L.push(`🆕 新增專案 ${summary.newProj.length} 件`, ...summary.newProj.map(x => '  ' + x));
         if (summary.adj.length) L.push(`✏️ 調整 ${summary.adj.length} 筆`, ...summary.adj.map(x => '  ' + x));
         if (summary.delRows.length || summary.delProj.length) L.push(`🗑️ 系統已刪除：專案 ${summary.delProj.length} 個、歷程 ${summary.delRows.length} 筆`, ...summary.delProj.map(x => '  ' + x), ...summary.delRows.map(x => '  ' + x));
+        if (summary.early.length) L.push(`🏁 提前結案 ${summary.early.length} 件`, ...summary.early.map(x => '  ' + x));
         L.push(`📄 說明書：新傳 ${summary.pdfOk}、無檔案 ${summary.pdfNo}、失敗 ${summary.pdfFail}`);
         if (summary.fail.length) L.push(`⚠️ 未完成 ${summary.fail.length} 項（下次會再試）`, ...summary.fail.map(x => '  ' + x));
         L.forEach(x => log(x, /^⚠️|失敗/.test(x) ? '#fde68a' : null));
