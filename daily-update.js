@@ -7,7 +7,7 @@
     'use strict';
     const VERSION = '1.3';
     const FIXED_KEY = 'cbc-rate-daily-update';   // 權杖不能以明碼放上 GitHub（會被 GitHub 自動作廢），所以用固定金鑰包一層
-    const CONFIG_BOX = /*CONFIG_START*/{"salt":"dVE6+ypvu3voDnpJKmxN2g==","iv":"n9DvtwRcXSPnzBrl","ct":"7vuAMHkOwE/fEpSR6nDDsj6d/9ur4IEG9croTUDGxRznhSeyYXzhdgGil/vSfoOrOYY2n752xXdWExM4s3z4ZEMbJPESS7z35uKc2bV6qdCM5P0AJsyPI3FKXf3HLnJ/NsNQeF1boga0hFl+MeEc9Ufj1BlQFZbKeRbBTb2zsjKx3Y1pb4n/XYkrw52kxSj27uFxmAw5a+W4Zjv7JsYM7DQyDvzty2k51sV/zeYTuA5Ebr/HN97j3IBk/KYT2ejslGlIXnIP6KpERIxa3pGj8wVdqLA16b/LcA=="}/*CONFIG_END*/;
+    const CONFIG_BOX = /*CONFIG_START*/{"salt":"BsqCseCrEnGyMx+jNhde/Q==","iv":"yjcyCQXRqCNFa90w","ct":"wOeQdoPQLjIKJgLBowLH4lGF0l88thYbz3Hnm/RA6aUG1fa6a9kUUY4adYSyMledmpbrgJ/ShnaegUMXwY+WxYEv7nEucEPK5pvznw/6PvfQDa4PD2Hoceuv55Ui3z4zNzKQOoKXwUvpNoFKB7ml0usCIBkUw02veN+AmPNthwpECOC+I+nRjBvtyzfXlp+UuKhdIsmmOz+qBqGgHySvOzQkk+ox30sM4X2nDHIxPVwyr316BmWHgRkCqNa/9yj+XCXU3S+uYntggOSRa2OPbGOXtP0LkjpI1w=="}/*CONFIG_END*/;
     if (window.__cbcDailyRunning) { const p = document.getElementById('_cbc_daily_panel'); if (p) p.scrollIntoView(); return; }
     window.__cbcDailyRunning = true;
     try {
