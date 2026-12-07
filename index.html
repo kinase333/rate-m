@@ -1043,11 +1043,18 @@ var mEnd=function(ym){var p=ym.split('-');var d=new Date(+p[0],+p[1],0).getDate(
 var addM=function(ym,k){var p=ym.split('-');var t=(+p[0])*12+(+p[1])-1+k;return Math.floor(t/12)+'-'+('0'+(t%12+1)).slice(-2)};
 var clean=function(s){s=String(s||'').trim();return s==='無'||s==='-'?'':s};
 
-var D,groups,months,banks,S={findOpen:false,th:(function(){try{var v=parseFloat(localStorage.getItem('cbc_th'));return isFinite(v)?v:2}catch(e){return 2}})(),newTh:false,view:'home',month:'',newKind:'',newScope:'',newSort:'rate',adjCat:'',q:'',fStatus:'act',fKind:'',fBank:'',fScope:'',fSort:'rate',findMode:'proj',bankSort:'act',newBank:'',adjBank:'',findLimit:60,newLimit:60};
+var D,groups,months,banks,S={findOpen:false,findMode:'bank',th:(function(){try{var v=parseFloat(localStorage.getItem('cbc_th'));return isFinite(v)?v:2}catch(e){return 2}})(),newTh:false,view:'home',month:'',newKind:'',newScope:'',newSort:'rate',adjCat:'',q:'',fStatus:'act',fKind:'',fBank:'',fScope:'',fSort:'rate',bankSort:'act',newBank:'',adjBank:'',findLimit:60,newLimit:60};
 
 function toast(t){var e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(function(){e.classList.remove('on')},2600)}
 
 // ---------- 資料準備 ----------
+// 隱藏機敏資料時，各月有效、結束件數改用畫面上看得到的專案重算（與清單、門檻表一致）
+function recomputeAE(){
+  if(D.full||!D.hist)return;
+  var sp=[];groups.forEach(function(g){sp.push(gSpan(g))});
+  Object.keys(D.hist).forEach(function(k){var p=k.split('/'),K=(+p[0]+1911)*100+(+p[1]),a=0,e=0;
+    sp.forEach(function(x){if(x.c<=K&&K<x.e)a++;if(x.e===K)e++});D.hist[k].a=a;D.hist[k].e=e});
+}
 function prepare(data){
   D=data;groups=new Map();
   D.recs.forEach(function(r){var g=groups.get(r[G]);if(!g)groups.set(r[G],g=[]);g.push(r)});
@@ -1058,6 +1065,7 @@ function prepare(data){
   banks=Object.keys(bk).sort().map(function(k){return bk[k]});
   if(!S.month||months.indexOf(S.month)<0)S.month=D.targetMonth&&months.indexOf(D.targetMonth)>=0?D.targetMonth:months[months.length-1];
   var sel=$('#mSelect');sel.innerHTML=months.slice().reverse().map(function(m){return '<option value="'+m+'">'+roc(m)+'</option>'}).join('');
+  recomputeAE();
 }
 function pdfKey(r){var p=String(r[G]).split('_');return (p[1]||'')+'_'+(r[LM]||'')}
 function sensOn(){return !!(S.unlocked&&S.showSens)}
@@ -1350,13 +1358,15 @@ function findItem(r){
 
 // 每家銀行的統計
 function bankStats(){
-  var end=mEnd(S.month),m=S.month,out={};
+  var end=mEnd(S.month),m=S.month,out={},useR=!!(m===D.targetMonth&&D.rptAdj&&D.rptAdj.length);
   banks.forEach(function(b){out[b.code]={code:b.code,name:b.name,fx:0,act:0,all:0,nw:0,aj:0,up:0,dn:0,max:null,kinds:{}}});
   groups.forEach(function(g){var l=latestAsOf(g,m);if(!l)return;var s=out[l[BC]];if(!s)return;s.fx=l[BT];s.all++;
     if(S.incl||activeAt(g,m)){s.act++;s.kinds[l[KD]]=(s.kinds[l[KD]]||0)+1;if(l[RT]!=null&&(s.max==null||l[RT]>s.max))s.max=l[RT]}
     if(g[0][RYM]===m)s.nw++;
-    else{var inM=g.filter(function(x){return x[CI]>1&&x[RYM]===m});if(inM.length){s.aj++;if(inM.some(function(x){return x[CA]==='u'}))s.up++;else if(inM.some(function(x){return x[CA]==='d'}))s.dn++}}
+    else if(!useR){var inM=g.filter(function(x){return x[CI]>1&&x[RYM]===m});if(inM.length){s.aj++;if(inM.some(function(x){return x[CA]==='u'}))s.up++;else if(inM.some(function(x){return x[CA]==='d'}))s.dn++}}
   });
+  // 月報月份：調整件數以月報清單為準（與總覽一致）
+  if(useR)adjOf(m).list.forEach(function(a){var g=a.g||groups.get(a.r&&a.r[G]);var bc=g&&g[0]?g[0][BC]:null;var s=bc&&out[bc];if(!s)return;s.aj++;if(a.c==='u')s.up++;else if(a.c==='d')s.dn++});
   return out;
 }
 function renderBankList(){
@@ -1380,7 +1390,8 @@ function bankSummary(code){
   var end=mEnd(S.month),m=S.month,act=[],all=0,nw=[],aj=[],fx=0;
   groups.forEach(function(g){var l=latestAsOf(g,m);if(!l||l[BC]!==code)return;all++;fx=l[BT];
     if(S.incl||activeAt(g,m))act.push(l);
-    if(g[0][RYM]===m)nw.push(l);else if(g.some(function(x){return x[CI]>1&&x[RYM]===m}))aj.push(l)});
+    if(g[0][RYM]===m)nw.push(l);else if(!(m===D.targetMonth&&D.rptAdj&&D.rptAdj.length)&&g.some(function(x){return x[CI]>1&&x[RYM]===m}))aj.push(l)});
+  if(m===D.targetMonth&&D.rptAdj&&D.rptAdj.length)adjOf(m).list.forEach(function(a){if(a.r&&a.r[BC]===code)aj.push(a.r)});
   var kt=KINDS.concat(['其他']).map(function(k){var a=act.filter(function(r){return (KINDS.indexOf(r[KD])>=0?r[KD]:'其他')===k});if(!a.length)return '';
     var rs=a.map(function(r){return r[RT]}).filter(function(v){return v!=null});var mx=Math.max.apply(null,rs),mn=Math.min.apply(null,rs);
     var hh=a.filter(function(r){return r[RT]!=null&&r[RT]>=S.th}).length;return '<tr><td>'+k+'</td><td class="num">'+a.length+'</td><td class="num">'+(rs.length?fmtRate(mn)+(mx!==mn?'～'+fmtRate(mx):''):'—')+'</td><td class="num"'+(hh?' style="color:var(--up)"':'')+'>'+hh+'</td></tr>'}).join('');
