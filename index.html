@@ -200,6 +200,8 @@ svg.chart text{font-family:var(--font);fill:var(--muted);font-size:10.5px}
 .bs-foot{font-size:12.5px;color:var(--muted);margin-top:8px}
 .hbtn{width:100%;background:none;border:0;padding:4px 2px;color:inherit;font:inherit;font-size:14px;text-align:left;cursor:pointer;border-radius:6px;grid-template-columns:6.2em 1fr auto}
 .hbtn:active{background:var(--line-2)}.hbtn .sub{grid-column:2/4;font-size:12px;color:var(--muted);margin-top:-4px}.hbtn .hh{font-weight:400;color:var(--up);font-size:12px}
+.hbar.h3{grid-template-columns:6.2em 1fr 4.2em 4.6em}.hbar.hhd{font-size:12px;color:var(--muted);margin:2px 2px 0;padding:0 2px}.hbar.hhd span:nth-child(n+3){text-align:right;white-space:nowrap}
+.hbtn .v.z{font-weight:400;color:var(--muted)}.hbtn .v.hh{font-size:14px;font-weight:700;color:var(--up)}
 .hbtn.tot{border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:6px;font-weight:700}
 .tapcard{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}.tapcard:active{opacity:.85}
 .tapmore{font-size:13px;color:var(--new);text-align:right;margin-top:6px}
@@ -1442,7 +1444,7 @@ function bankQuick(code,k){
       var rs=a.map(function(r){return r[RT]}).filter(function(v){return v!=null}),mx=Math.max.apply(null,rs),mn=Math.min.apply(null,rs),hh=a.filter(function(r){return r[RT]!=null&&r[RT]>=S.th}).length;
       return '<tr><td>'+kd+'</td><td class="num">'+a.length+'</td><td class="num">'+(rs.length?fmtRate(mn)+(mx!==mn?'～'+fmtRate(mx):''):'—')+'</td><td class="num"'+(hh?' style="color:var(--up)"':'')+'>'+hh+'</td></tr>'}).join('');
     var hhT=nl.filter(function(r){return r[RT]!=null&&r[RT]>=S.th}).length;
-    tb='<table class="ktbl"><thead><tr><th>存款種類</th><th>件數</th><th>最高利率區間（%）</th><th>≥'+th+'%</th></tr></thead><tbody>'+tb+'<tr class="tot"><td>合計</td><td class="num">'+n+'</td><td></td><td class="num">'+hhT+'</td></tr></tbody></table>';
+    tb='<table class="ktbl"><thead><tr><th>存款種類</th><th>件數</th><th>最高利率區間（%）</th><th>利率≥'+th+'%</th></tr></thead><tbody>'+tb+'<tr class="tot"><td>合計</td><td class="num">'+n+'</td><td></td><td class="num">'+hhT+'</td></tr></tbody></table>';
   }else{
     var cc=function(a){var o={u:0,d:0,o:0};a.forEach(function(x){o[x.c]++});return o};
     tb=KINDS.concat(['其他']).map(function(kd){var a=al.filter(function(x){return x.r&&kOf(x.r)===kd});if(!a.length)return '';var o=cc(a);
@@ -1456,8 +1458,8 @@ function bankQuick(code,k){
   var bt='';
   if(ALL&&n){var bc={};(isN?nl.map(function(r){return {b:r[BC],r:r}}):al.map(function(a){return {b:a.r?a.r[BC]:'?'+a.b,a:a}})).forEach(function(x){var s=bc[x.b]||(bc[x.b]={n:0,u:0,d:0,o:0,h:0});s.n++;if(x.a)s[x.a.c]++;if(x.r&&x.r[RT]!=null&&x.r[RT]>=S.th)s.h++});
     var ks=Object.keys(bc).sort(function(a,b){return bc[b].n-bc[a].n||a.localeCompare(b)}),bm=bc[ks[0]].n;
-    bt='<div class="chart-title" style="margin-top:14px">依銀行 <small style="font-weight:400;color:var(--muted)">共 '+ks.length+' 家'+(isN?'，括號為利率≥'+th+'% 件數':'')+'；點銀行看明細</small></div>'+ks.map(function(b){var s=bc[b],nm=b.charAt(0)==='?'?b.slice(1):bankName(b);
-      return '<button class="hbar hbtn"'+(b.charAt(0)==='?'?'':' data-bqb="'+b+'"')+'><span>'+esc(nm)+'</span><div class="bar" style="width:'+(s.n/bm*100)+'%;background:'+(isN?'#4A7FB8':'var(--up)')+'"></div><span class="v num">'+s.n+(isN&&s.h?'<small class="hh">（'+s.h+'）</small>':'')+'</span>'+(isN?'':'<span class="sub">調升 '+s.u+'・調降 '+s.d+'・其他 '+s.o+'</span>')+'</button>'}).join('');}
+    bt='<div class="chart-title" style="margin-top:14px">依銀行 <small style="font-weight:400;color:var(--muted)">共 '+ks.length+' 家；點銀行看明細</small></div>'+(isN?'<div class="hbar h3 hhd"><span>銀行</span><span></span><span>新增件數</span><span>利率≥'+th+'%</span></div>':'')+ks.map(function(b){var s=bc[b],nm=b.charAt(0)==='?'?b.slice(1):bankName(b);
+      return '<button class="hbar hbtn'+(isN?' h3':'')+'"'+(b.charAt(0)==='?'?'':' data-bqb="'+b+'"')+'><span>'+esc(nm)+'</span><div class="bar" style="width:'+(s.n/bm*100)+'%;background:'+(isN?'#4A7FB8':'var(--up)')+'"></div><span class="v num">'+s.n+'</span>'+(isN?'<span class="v num'+(s.h?' hh':' z')+'">'+s.h+'</span>':'<span class="sub">調升 '+s.u+'・調降 '+s.d+'・其他 '+s.o+'</span>')+'</button>'}).join('');}
   var html='<div class="bank-sum"><div class="bs-hd"><div><div class="bs-name">'+esc(name)+'<span class="bq-t'+(isN?' n':' a')+'">本月'+(isN?'新增':'調整')+' '+n+' 件</span></div><div class="bs-sub">'+(ALL?'':code+'　')+roc(m)+(!isN&&AR.rpt?'　依月報清單':'')+'</div></div><button class="x" data-rm="bank" aria-label="回銀行彙總">✕</button></div>'+
     '<div class="bs-links" style="margin-top:4px"><button class="chip" data-bq="">‹ '+esc(name)+'彙總</button>'+(isN?'<button class="chip" data-bq="adj">改看本月調整</button>':'<button class="chip" data-bq="new">改看本月新增</button>')+'</div>'+
     (n?tb+'<div class="bs-foot">適用自然人 '+sc.n+' 件、法人 '+sc.c+' 件'+(dg?'、數位存款 '+dg+' 件':'')+'</div>'+bt:'<p class="bs-sub" style="margin:8px 0 0">'+roc(m)+'沒有'+(isN?'新增':'調整')+'專案</p>')+'</div>';
@@ -1473,9 +1475,10 @@ function newBankSheet(){
   var nl=newOf(S.month),bc={};nl.forEach(function(r){var s=bc[r[BC]]||(bc[r[BC]]={n:0,h:0});s.n++;if(r[RT]!=null&&r[RT]>=S.th)s.h++});
   var ks=Object.keys(bc).sort(function(a,b){return bc[b].n-bc[a].n||a.localeCompare(b)}),bm=ks.length?bc[ks[0]].n:1;
   var hd='<div class="row"><h3>'+roc(S.month)+'新增　各銀行件數</h3><button class="x" id="sheetX" aria-label="關閉">✕</button></div>';
-  var bd='<div class="chart-unit" style="margin:0 2px 6px">共 '+ks.length+' 家銀行、'+nl.length+' 件；單位：件（括號為利率≥'+fmtTh()+'% 件數）。點銀行看該行新增專案與分布表。</div>'+
-    '<button class="hbar hbtn tot" data-bqgo="ALL"><span>全體銀行</span><div class="bar" style="width:100%;background:var(--ink)"></div><span class="v num">'+nl.length+'</span></button>'+
-    ks.map(function(b){var s=bc[b];return '<button class="hbar hbtn" data-bqgo="'+b+'"><span>'+esc(bankName(b))+'</span><div class="bar" style="width:'+(s.n/bm*100)+'%;background:#4A7FB8"></div><span class="v num">'+s.n+(s.h?'<small class="hh">（'+s.h+'）</small>':'')+'</span></button>'}).join('');
+  var bd='<div class="chart-unit" style="margin:0 2px 6px">共 '+ks.length+' 家銀行、'+nl.length+' 件。點銀行看該行新增專案與分布表。</div>'+
+    '<div class="hbar h3 hhd"><span>銀行</span><span></span><span>新增件數</span><span>利率≥'+fmtTh()+'%</span></div>'+
+    '<button class="hbar hbtn h3 tot" data-bqgo="ALL"><span>全體銀行</span><div class="bar" style="width:100%;background:var(--ink)"></div><span class="v num">'+nl.length+'</span><span class="v num hh">'+nl.filter(function(r){return r[RT]!=null&&r[RT]>=S.th}).length+'</span></button>'+
+    ks.map(function(b){var s=bc[b];return '<button class="hbar hbtn h3" data-bqgo="'+b+'"><span>'+esc(bankName(b))+'</span><div class="bar" style="width:'+(s.n/bm*100)+'%;background:#4A7FB8"></div><span class="v num">'+s.n+'</span><span class="v num'+(s.h?' hh':' z')+'">'+s.h+'</span></button>'}).join('');
   openSheet(hd,bd);
 }
 
