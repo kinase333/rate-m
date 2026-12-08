@@ -1332,7 +1332,7 @@ function renderFind(keepFocus){
     var sum=[S.findMode==='bank'?'銀行彙總':'專案',S.incl?'含結案':'有效案件'];if(S.findMode==='proj'){sum.push(F.bank?bankName(F.bank):'全部銀行');if(F.rmin!==''||F.rmax!=='')sum.push('利率 '+(F.rmin||'0')+'～'+(F.rmax||'∞')+'%')}activeChips().forEach(function(c){sum.push(c[1])});
     var html='<div class="toolbar">'+'<div class="srow"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="text" autocomplete="off" placeholder="'+(S.findMode==='bank'?'輸入銀行名稱，例：台新':'銀行、專案名稱或條件，例：台新 數位')+'" value="'+esc(S.q)+'" enterkeyhint="search"><button class="clr" id="qClr" aria-label="清除"'+(S.q?'':' hidden')+'>✕</button></div><button class="ftog" id="fToggle" aria-expanded="'+!!S.findOpen+'">條件'+(nOn?'<span class="c">'+nOn+'</span>':'')+'<span class="car">'+(S.findOpen?'▴':'▾')+'</span></button></div>'+
             (S.findOpen?'':'<button class="fsum" id="fSum">'+esc(sum.join('・'))+'</button>')+
-      '<div class="fpanel"'+(S.findOpen?'':' hidden')+'><div class="seg" role="tablist" style="margin-top:8px">'+'<button data-mode="proj" aria-pressed="'+(S.findMode==='proj')+'">專案</button><button data-mode="bank" aria-pressed="'+(S.findMode==='bank')+'">銀行彙總</button></div>'+
+      '<div class="fpanel"'+(S.findOpen?'':' hidden')+'><div class="seg" role="tablist" style="margin-top:8px">'+'<button data-mode="bank" aria-pressed="'+(S.findMode==='bank')+'">銀行彙總</button><button data-mode="proj" aria-pressed="'+(S.findMode==='proj')+'">專案</button></div>'+
       inclChips()+
       (S.findMode==='proj'?'<div class="rate-q"><span>最高利率</span><input class="num" type="number" inputmode="decimal" step="0.05" placeholder="下限" data-rq="rmin" value="'+esc(F.rmin)+'"><span>～</span><input class="num" type="number" inputmode="decimal" step="0.05" placeholder="上限" data-rq="rmax" value="'+esc(F.rmax)+'"><span>%</span><button class="chip" data-rqth="1">≥ '+fmtTh()+'%</button></div>':'')+'<div class="chips" style="margin-top:8px"><button class="chip fbtn" id="btnFilter" aria-pressed="'+(fc>0)+'"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 5h18M6 12h12M10 19h4"/></svg> 篩選'+(fc?' <span class="c">'+fc+'</span>':'')+'</button>'+
       (S.findMode==='proj'?'<select class="sel" data-f="bank" aria-label="銀行"><option value="">全部銀行</option>'+banks.map(function(b){return '<option value="'+b.code+'"'+(F.bank===b.code?' selected':'')+'>'+esc(b.name)+'</option>'}).join('')+'</select>':'')+
@@ -1864,10 +1864,12 @@ document.addEventListener('click',function(e){
   if(t.hasAttribute('data-tht')){S.newTh=!S.newTh;S.newLimit=60;renderNew();return}
   if(t.hasAttribute('data-rqth')){F.rmin=String(S.th);F.rmax='';S.findLimit=60;renderFind();return}
   if(t.id==='btnReset'){IDB.del('data').then(function(){lsSet('cbc_pw',null);location.reload()});return}
-  if(t.hasAttribute('data-bank')){F.bank=t.getAttribute('data-bank');S.findMode='proj';S.q='';S.findLimit=60;closeSheet();renderFind();show('find');return}
-  if(t.hasAttribute('data-mode')){S.findMode=t.getAttribute('data-mode');S.q='';renderFind();return}
+  if(t.hasAttribute('data-bank')){var fromList=S.view==='find'&&S.findMode==='bank';S.bankBack=fromList?{mode:'bank',q:S.q,y:window.scrollY}:{mode:S.findMode,q:'',y:0};F.bank=t.getAttribute('data-bank');S.findMode='proj';S.q='';S.findLimit=60;closeSheet();renderFind();show('find');return}
+  if(t.hasAttribute('data-mode')){S.bankBack=null;S.findMode=t.getAttribute('data-mode');S.q='';renderFind();return}
   if(t.id==='btnFilter'){filterSheet();return}
-  if(t.hasAttribute('data-rm')){rmFilter(t.getAttribute('data-rm'));S.findLimit=60;renderFind();return}
+  if(t.hasAttribute('data-rm')){var rk2=t.getAttribute('data-rm');rmFilter(rk2);S.findLimit=60;
+    if(rk2==='bank'&&S.bankBack){var bb=S.bankBack;S.bankBack=null;S.findMode=bb.mode;S.q=bb.q||'';renderFind();var sy=bb.y||0;requestAnimationFrame(function(){window.scrollTo(0,sy);setTimeout(function(){window.scrollTo(0,sy)},60)});return}
+    renderFind();return}
   if(t.hasAttribute('data-fx')){var fk=t.getAttribute('data-fx');F[fk]=t.getAttribute('data-val');t.parentElement.querySelectorAll('.chip').forEach(function(c){c.setAttribute('aria-pressed',String(c===t))});fChanged();return}
   if(t.hasAttribute('data-fm')){var mk=t.getAttribute('data-fm'),mv=t.getAttribute('data-val'),ix=F[mk].indexOf(mv);if(ix>=0)F[mk].splice(ix,1);else F[mk].push(mv);t.setAttribute('aria-pressed',String(ix<0));fChanged();return}
   if(t.hasAttribute('data-due')){var p=S.month.split('-'),d0=new Date(+p[0],+p[1],0),d1=new Date(d0.getTime()+86400000*(+t.getAttribute('data-due')));var iso=function(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)};
