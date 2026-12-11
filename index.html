@@ -1512,14 +1512,36 @@ function bankQuick(code,k){
 // 結束專案清單（與統計相同規則：迄日在該月；提前結案以系統第一次看到已結案的月份）
 function endedOf(ym,bank){var km=k6(ym),out=[];groups.forEach(function(g){var sp=gSpan(g);if(sp.e!==km||sp.c>km)return;var l=g[g.length-1];if(bank&&bank!=='ALL'&&l[BC]!==bank)return;out.push({r:l,early:sp.early,ed:l[EN]||0})});
   out.sort(function(a,b){return a.ed-b.ed||String(a.r[BC]).localeCompare(String(b.r[BC]))});return out}
-function endedSheet(ym,bank,kind){
-  var all=endedOf(ym,bank),post=!!D.targetMonth&&String(ym)>String(D.targetMonth);
-  var kc={};all.forEach(function(x){var k=KINDS.indexOf(x.r[KD])>=0?x.r[KD]:'其他';kc[k]=(kc[k]||0)+1});
-  var L=kind?all.filter(function(x){return (KINDS.indexOf(x.r[KD])>=0?x.r[KD]:'其他')===kind}):all,ne=all.filter(function(x){return x.early}).length;
-  var hd='<div class="row"><h3>'+roc(ym)+(post?'預計結束':'結束')+'專案'+(bank&&bank!=='ALL'?'　'+esc(bankName(bank)):'')+'</h3><button class="x" id="sheetX" aria-label="關閉">✕</button></div>';
-  var chip=function(k,n){return '<button class="chip"'+(kind===k?' aria-pressed="true"':'')+' data-endm="'+ym+'" data-endb="'+esc(bank||'')+'" data-endk="'+(kind===k?'':k)+'">'+k+' '+n+'</button>'};
-  var bd='<div class="chart-unit" style="margin:0 2px 8px">共 <b>'+all.length+'</b> 件'+(ne?'（含提前結案 '+ne+' 件）':'')+'。'+(post?'本月尚未結算，依目前資料中迄日在本月者推估。':'結束月份：迄日所在月；已結案但迄日未到者，以系統第一次看到「已結案」的月份計。')+'</div>'+
-    '<div class="fchips" style="margin-bottom:8px">'+KINDS.concat(['其他']).filter(function(k){return kc[k]}).map(function(k){return chip(k,kc[k])}).join('')+'</div>'+
+function endedSheet(ym,bank,kind,showAll){
+  var all=endedOf(ym,''),post=!!D.targetMonth&&String(ym)>String(D.targetMonth);
+  var kOf=function(x){return KINDS.indexOf(x.r[KD])>=0?x.r[KD]:'其他'};
+  var byB=bank&&bank!=='ALL'?all.filter(function(x){return x.r[BC]===bank}):all;     // 依存款性質：套用銀行篩選
+  var byK=kind?all.filter(function(x){return kOf(x)===kind}):all;                       // 依銀行：套用存款性質篩選
+  var L=byB.filter(function(x){return !kind||kOf(x)===kind});
+  var A=function(o){return ' data-endm="'+ym+'" data-endb="'+esc(o.b!=null?o.b:(bank||''))+'" data-endk="'+esc(o.k!=null?o.k:(kind||''))+'" data-endall="'+(o.all!=null?o.all:(showAll?1:''))+'"'};
+  var KC={'活存':'#0000FF','活儲':'#FF0000','定存':'#4EA72E','定儲':'#7030A0','其他':'#A7B1BB'};  // 與月報「新增專案優惠利率情形」圖的顏色一致
+  var hd='<div class="row"><h3>'+roc(ym)+(post?'預計結束':'結束')+'專案</h3><button class="x" id="sheetX" aria-label="關閉">✕</button></div>';
+  var ne=all.filter(function(x){return x.early}).length;
+  var bd='<div class="chart-unit" style="margin:0 2px 8px">全體共 <b>'+all.length+'</b> 件（到期 '+(all.length-ne)+'、提前結案 '+ne+'）。'+(post?'本月尚未結算，依目前資料中迄日在本月者推估。':'結束月份：迄日所在月；已結案但迄日未到者，以系統第一次看到「已結案」的月份計。')+'點長條可篩選，再點一次取消。</div>';
+  if(bank||kind)bd+='<div class="fchips" style="margin:0 0 8px">'+(bank&&bank!=='ALL'?'<button class="chip on-f"'+A({b:''})+'>'+esc(bankName(bank))+' ✕</button>':'')+(kind?'<button class="chip on-f"'+A({k:''})+'>'+kind+' ✕</button>':'')+'</div>';
+  // 依存款性質
+  var kc={};byB.forEach(function(x){var k=kOf(x);kc[k]=(kc[k]||0)+1});
+  var ks=KINDS.concat(['其他']).filter(function(k){return kc[k]}),km=Math.max.apply(null,ks.map(function(k){return kc[k]}).concat([1]));
+  bd+='<div class="card" style="padding:10px 12px;margin-bottom:10px"><div class="ft" style="font-weight:700;margin-bottom:2px">依存款性質'+(bank&&bank!=='ALL'?'（'+esc(bankName(bank))+'）':'')+'</div>'+
+    '<div class="hbar h3 hhd"><span>存款性質</span><span></span><span>件數</span><span>占比</span></div>'+
+    ks.map(function(k){return '<button class="hbar hbtn h3"'+A({k:kind===k?'':k})+(kind===k?' style="background:var(--line-2)"':'')+'><span>'+k+'</span><div class="bar" style="width:'+(kc[k]/km*100)+'%;background:'+KC[k]+'"></div><span class="v num">'+kc[k]+'</span><span class="v num z">'+(byB.length?Math.round(kc[k]/byB.length*1000)/10:0)+'%</span></button>'}).join('')+
+    (ks.length?'':'<div class="empty">沒有資料</div>')+'</div>';
+  // 依銀行（前 5 大，可展開）
+  var bc={};byK.forEach(function(x){var c=x.r[BC];var o=bc[c]||(bc[c]={n:0,e:0});o.n++;if(x.early)o.e++});
+  var bs=Object.keys(bc).sort(function(a,b){return bc[b].n-bc[a].n||a.localeCompare(b)}),bm=bs.length?bc[bs[0]].n:1,TOP=5;
+  var shown=showAll?bs:bs.slice(0,TOP);
+  if(bank&&bank!=='ALL'&&shown.indexOf(bank)<0&&bc[bank])shown=shown.concat([bank]);
+  bd+='<div class="card" style="padding:10px 12px;margin-bottom:10px"><div class="ft" style="font-weight:700;margin-bottom:2px">依銀行'+(showAll?'（全部 '+bs.length+' 家）':'（前 '+Math.min(TOP,bs.length)+' 大，共 '+bs.length+' 家）')+(kind?'　'+kind:'')+'</div>'+
+    '<div class="hbar h3 hhd"><span>銀行</span><span></span><span>件數</span><span>提前結案</span></div>'+
+    shown.map(function(c){var o=bc[c];return '<button class="hbar hbtn h3"'+A({b:bank===c?'':c})+(bank===c?' style="background:var(--line-2)"':'')+'><span>'+esc(bankName(c))+'</span><div class="bar" style="width:'+(o.n/bm*100)+'%;background:#D69E2E"></div><span class="v num">'+o.n+'</span><span class="v num'+(o.e?' hh':' z')+'">'+o.e+'</span></button>'}).join('')+
+    (bs.length>TOP?'<button class="chip" style="margin-top:6px"'+A({all:showAll?'':1})+'>'+(showAll?'收合，只看前 '+TOP+' 大 ▴':'展開全部 '+bs.length+' 家 ▾')+'</button>':'')+'</div>';
+  // 清單
+  bd+='<div class="list-meta"><span>'+((bank&&bank!=='ALL')||kind?'篩選後 ':'')+'<b class="num">'+L.length+'</b> 件（依迄日排列）</span></div>'+
     (L.length?L.map(function(x){return findItem(x.r)}).join(''):'<div class="empty">沒有結束專案</div>');
   openSheet(hd,bd,'ended');
 }
@@ -1948,7 +1970,7 @@ function show(v){setTimeout(markLong,0);S.view=v;document.querySelectorAll('.vie
 document.addEventListener('click',function(e){
   if(e.target.closest('a'))return;
   var dr0=e.target.closest('[data-dr]');if(dr0){e.preventDefault();e.stopPropagation();try{drill(JSON.parse(dr0.getAttribute('data-dr')))}catch(x){}return}
-  var em=e.target.closest('[data-endm]');if(em){e.preventDefault();endedSheet(em.getAttribute('data-endm'),em.getAttribute('data-endb')||'',em.getAttribute('data-endk')||'');return}
+  var em=e.target.closest('[data-endm]');if(em){e.preventDefault();endedSheet(em.getAttribute('data-endm'),em.getAttribute('data-endb')||'',em.getAttribute('data-endk')||'',!!em.getAttribute('data-endall'));return}
   var t=e.target.closest('button,[data-g]');if(!t)return;
   if(t.hasAttribute('data-bqclr')){S.bqF=null;renderFind();return}
   if(t.hasAttribute('data-bq')||t.hasAttribute('data-quick')||t.hasAttribute('data-bqgo')||t.hasAttribute('data-bqb')||t.hasAttribute('data-bank'))S.bqF=null;
