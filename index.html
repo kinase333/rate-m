@@ -1668,7 +1668,18 @@ function rvCheck(r,adj,T){
   var C=d>=D?{ok:true,d:raw,msg:'符合 T+'+n}:{ok:false,d:raw,msg:'早於 T+'+n+'（'+rvRoc(D)+'）'+(d<T?'，且早於通報日':'，差 '+rvBetween(d,D)+' 個營業日')};
   if(adj){var g=fullGroups().get(r[G])||[],pv=null;g.forEach(function(x){if(x[CI]===r[CI]-1)pv=x});
     var sd=String((pv&&pv[SDN])||r[SDN]||''),fd=String(r[LM]||'').slice(0,8);
-    if(sd&&fd&&fd<sd){var m='專案起日（'+rvRoc(sd)+'）前即申報調整，專案尚未開始不可調整';C={ok:false,d:C.d,msg:C.ok?m:C.msg+'；'+m}}}
+    var add=function(m){C={ok:false,d:C.d,msg:C.ok?m:C.msg+'；'+m}};
+    // 同一專案同一天（依填報日期）只能調整一次
+    var dx=fd,same=dx?g.filter(function(x){return x[CI]>1&&String(x[LM]||'').slice(0,8)===dx}):[];
+    if(same.length>1)add('同一專案於 '+rvRoc(dx)+' 調整 '+same.length+' 次（本筆為第 '+(same.indexOf(r)+1||'?')+' 次），當日只能調整一次');
+    // 專案起日不可修改
+    var s0=String((pv&&pv[SDN])||''),s1=String(r[SDN]||'');
+    if(s0&&s1&&s0!==s1)add('專案起日不可修改（由 '+rvRoc(s0)+' 改為 '+rvRoc(s1)+'）');
+    if(sd&&fd&&fd<sd)add('專案起日（'+rvRoc(sd)+'）前即申報調整，專案尚未開始不可調整');
+    // 調整說明「由 X% 調升／調降為 Y%」的 Y 高於最高優惠利率欄位 → 欄位漏改
+    var re5=/由\s*(\d+(?:\.\d+)?)\s*%?\s*(?:調升|調降|上調|下調|提高|降低|調整|改)?\s*[為至到]\s*(\d+(?:\.\d+)?)\s*%/g,m5,ys=[],rt=parseFloat(r[RT]);
+    while((m5=re5.exec(String(r[MD]||''))))if(+m5[2]<20)ys.push(+m5[2]);
+    if(ys.length&&isFinite(rt)&&Math.max.apply(null,ys)>rt+1e-6)add('調整說明利率與最高優惠利率欄位不一致（說明調整為 '+Math.max.apply(null,ys)+'%，欄位為 '+rt+'%）');}
   return C;
 }
 function fullGroups(){if(FGsrc!==FULL){FGsrc=FULL;FG=cbcSec.split?null:null;FG=new Map();FULL.recs.forEach(function(r){var g=FG.get(r[G]);if(!g)FG.set(r[G],g=[]);g.push(r)});FG.forEach(function(g){g.sort(function(a,b){return a[CI]-b[CI]||a[RTN]-b[RTN]})})}return FG}
@@ -1743,7 +1754,7 @@ function showManual(){
   bd+=sec({t:'新增與調整'},'<ul><li><b>新增</b>：當月新增專案，可依存款種類、對象、銀行、利率門檻篩選與排序。</li><li><b>調整</b>：當月調整專案，卡片內容與「調整歷程」中該筆相同：列出異動欄位（刪除線為舊值、綠底為新值）與銀行填報的「說明」。</li><li>點任一卡片可看專案完整內容與歷次異動。</li></ul>');
   bd+=sec({t:'查詢與銀行彙總'},'<ul><li><b>專案</b>：以銀行、專案名稱或條件搜尋；「有效案件」只看月底尚未到期者，「含結案」包含已結束專案。</li><li><b>篩選</b>：存期、對象、辦理條件、計息方式、利率區間、到期日等可組合使用。</li><li><b>銀行彙總</b>：最上方為「全體銀行」，其下為各銀行有效案件數、本月新增／調整、最高利率；點進去看存款種類利率區間與近 12 個月趨勢。</li><li><b>看本月新增／調整</b>：顯示存款種類分布表（全體銀行另有依銀行分布）及各專案；按 ✕ 回到銀行彙總。</li></ul>');
   bd+=sec({t:'名詞說明'},'<ul><li><b>有效案件</b>：所選月份月底尚未結束的專案。結束月份依迄日所在月；已結案但迄日未到或無迄日（提前結案）者，以系統第一次看到已結案的月份為結束月份；未結案且無迄日者持續有效。</li><li><b>起日／生效日</b>：專案開始日、調整開始適用的日期。</li><li><b>調升／調降／其他</b>：依利率異動方向分類；其他指延長期間、修改條件等。</li></ul>');
-  if(S.rvOn)bd+=sec({t:'每日資料覆核（承辦人）'},'<ul><li>在「資料」輸入第二層密碼開啟，與機敏資料開關無關。</li><li>範圍：上一營業日 17:00 後 ～ 當日 17:00（以銀行最後修改時間判斷）。</li><li>檢核：新增起日須 ≥ T+'+RV.nw+'、調整生效日須 ≥ T+'+RV.adj+'（通報日算第 1 個營業日），調整另須在專案起日以後才能申報；不符者以紅色標示。</li><li>卡片下方有填寫人與部門經理的姓名、電話，點電話可直接撥打。</li></ul>');
+  if(S.rvOn)bd+=sec({t:'每日資料覆核（承辦人）'},'<ul><li>在「資料」輸入第二層密碼開啟，與機敏資料開關無關。</li><li>範圍：上一營業日 17:00 後 ～ 當日 17:00（以銀行最後修改時間判斷）。</li><li>檢核：新增起日須 ≥ T+'+RV.nw+'、調整生效日須 ≥ T+'+RV.adj+'（通報日算第 1 個營業日），調整另須在專案起日以後才能申報、同一專案當日只能調整一次、專案起日不可修改，且調整說明寫的調整後利率不可高於最高優惠利率欄位；不符者以紅色標示。</li><li>卡片下方有填寫人與部門經理的姓名、電話，點電話可直接撥打。</li></ul>');
   if(on){
     bd+=sec({t:'機敏資料（承辦人）',open:1},'<ul><li>包括：起日或生效日在今天之後的申報、各案的申報日期與建檔日、產品說明書。</li><li>關閉時，網頁依「當天日期」自動判斷，過了生效日就會出現，不需重新上傳。</li><li>截圖或分享畫面前，記得先關閉機敏資料。</li></ul>');
     bd+=sec({t:'每月更新網站（承辦人）'},'<ol><li>電腦版更新資料並存檔。</li><li>開啟「手機版網站更新工具」，選電腦版主檔與產品說明書資料夾，按「比對雲端檔案」→「開始上傳」。</li><li>約 1～3 分鐘後網站更新完成。</li></ol><p>「資料」面板另可變更密碼、在本機匯入主檔或下載 index.html。</p>');
