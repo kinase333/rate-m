@@ -1,13 +1,14 @@
 /* 手機版每日更新（專案利率）
  * 用法：在「金融機構利率資訊通報系統（央）」任一頁按書籤「更新手機版」。
  * 流程：讀 GitHub 上的網站資料 → A8.1 找出有變動的專案 → A8.2 只抓新歷程與產品說明書 → 以電腦版（v3.7）相同規則重算 → 更新 index.html。
+ * v1.4：可勾選「同時更新地端」→ 一併更新「專案利率抓取腳本」的資料夾（產品說明書、_資料庫/完整版_最新.csv、比對紀錄）與瀏覽器資料庫。
  * 由「每日更新設定工具」填入加密設定後上傳到 GitHub，請勿手動修改 CONFIG_BOX。
  */
 (async function () {
     'use strict';
-    const VERSION = '1.3';
+    const VERSION = '1.4';
     const FIXED_KEY = 'cbc-rate-daily-update';   // 權杖不能以明碼放上 GitHub（會被 GitHub 自動作廢），所以用固定金鑰包一層
-    const CONFIG_BOX = /*CONFIG_START*/{"salt":"xyP/217NqGnDGmQlN9oKNQ==","iv":"XlaLDlql5BgjLUYV","ct":"pfZMDAU4YDYbjhjB1rrq9HbmUhQLGjx8zXPx5REY1TCy+YLWZt5vT4guRXLpa87vNNgf7SYjjDYd5dAhrExkJDouA0uNegUquYfscA6bvyKYs8P0GoEDnWkuxevYFQH/GYe3a9Bo76Pt2jQvzDQTHoZ3UjjaZjDguZj1RK5/kuLddNhj0urypXM6RVR2v5lZXBSUiHkDP38QbHQPqGV559MUSjpFVtGftDczdhtcaF+saMauO1y3NzIwv8//fkZQeO3nrdT/zdEgvoG5XqpNFRp1ot1t1UTb7Q=="}/*CONFIG_END*/;
+    const CONFIG_BOX = /*CONFIG_START*/{"salt":"i7hV7B70AAkRZKgArM+tEA==","iv":"X8MeVPKOAAq6mkLR","ct":"6oBYkQwC1je1IlAtLYLGQQPX18xsZVJsUawdcqbFstBZQ0mh753TFLGQBODeYS7/DpDiTbI4zBp0e+Dk++wbUWXF76GyhViSy5M5cFtWO6vJTVwh7A/xDCFKAfr0qj0r0Fe0XW+fYDzTQzfkpd2Ln0NnRC1gLrAjlFnYj5JcOZPJRhN4YXJsXzFigmhRUyxV1bNrvvXQBTSh/9qkKjZOOjdSioYUTE0DznQ9n+xcstQ6/xTHaCYEB7tJiq7+ok1Wj8mKoNTEMFKT5mlLK3crAisH2Cm2KkHeXA=="}/*CONFIG_END*/;
     if (window.__cbcDailyRunning) { const p = document.getElementById('_cbc_daily_panel'); if (p) p.scrollIntoView(); return; }
     window.__cbcDailyRunning = true;
     try {
@@ -1372,6 +1373,170 @@
     const MAX_DELETE_PROJ = 30;      // 一次「整個專案消失」超過這個數量就不刪，避免讀取異常時誤刪
     const CONTACT_DAYS = 200;        // 覆核用聯絡人保留天數（與手機版更新工具相同）
 
+    // ==================== v1.4 地端（與「專案利率抓取腳本」共用資料夾與瀏覽器資料庫） ====================
+    const LOCAL = { on: false, dir: null, handle: null, sub: false, base: '', map: new Map(), byProj: new Map(), latest: new Map(), pdf: new Map(),
+                    add: new Map(), del: new Set(), checked: new Set(), pdfNew: 0, pdfDel: 0, note: '' };
+    const L_DB = 'BIRP11_AutoScraper_DB', L_ST = 'ScraperState', L_MS = 'MasterRecords';
+    const L_SNAP_DIR = '_資料庫', L_SNAP = '完整版_最新.csv', L_CMP = '比對紀錄.json', L_LOGDIR = '_執行紀錄';
+    const L_HEADERS = ['機構類別', '銀行代碼', '銀行名稱', '選單代碼', '選單名稱', '結案狀態', '所在頁碼', '歷程筆數', '選擇參數',
+        '專案序號', '機構代號', '最後修改時間', '專案名稱(明細)', '是否續辦', '存款種類', '存期', '存期其他說明', '專案目的', '專案目的其他說明',
+        '適用對象', '適用對象其他說明', '條件限制', '條件限制說明', '起日', '訖日', '計息方式', '計息方式其他說明', '最高優惠利率(%)',
+        '專案目標金額(億元)', '填寫人姓名', '填寫人電話', '部門經理姓名', '部門經理電話', '本次調整說明', '調整生效日', '說明書類型', '說明書下載狀態', '說明書檔案路徑'];
+    const L_KEYS = ['bankType', 'bankCode', 'bankName', 'optValue', 'optText', 'closed', 'pageNum', 'historyIndex', 'eventArg',
+        'seqNo', 'orgCode', 'lastModTime', 'projectName', 'isContinue', 'depositKind', 'depositPeriod', 'depositPeriodDesc', 'projectPurpose', 'projectPurposeDesc',
+        'objectScope', 'objectDesc', 'condition', 'conditionDesc', 'startDate', 'endDate', 'interestWay', 'interestWayDesc', 'highestRate',
+        'projectTarget', 'userName', 'userPhone', 'managerName', 'managerPhone', 'modifyDesc', 'validDate', 'pdfType', 'pdfStatus', 'pdfFileName'];
+    function lOpen() {
+        return new Promise((res, rej) => {
+            const q = indexedDB.open(L_DB, 2);
+            q.onupgradeneeded = e => { const db = e.target.result; if (!db.objectStoreNames.contains(L_ST)) db.createObjectStore(L_ST); if (!db.objectStoreNames.contains(L_MS)) db.createObjectStore(L_MS); };
+            q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+        });
+    }
+    async function lGet(key) { try { const db = await lOpen(); return await new Promise((res, rej) => { const q = db.transaction(L_ST, 'readonly').objectStore(L_ST).get(key); q.onsuccess = () => res(q.result == null ? null : q.result); q.onerror = () => rej(q.error); }); } catch (e) { return null; } }
+    async function lPut(key, val) { try { const db = await lOpen(); await new Promise((res, rej) => { const tx = db.transaction(L_ST, 'readwrite'); tx.objectStore(L_ST).put(val, key); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) { console.warn('地端暫存寫入失敗', e); } }
+    async function lMasterAll() { try { const db = await lOpen(); return await new Promise((res, rej) => { const q = db.transaction(L_MS, 'readonly').objectStore(L_MS).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); } catch (e) { return []; } }
+    async function lMasterReplace(recs) {
+        const db = await lOpen();
+        await new Promise((res, rej) => { const tx = db.transaction(L_MS, 'readwrite'); const st = tx.objectStore(L_MS); st.clear(); recs.forEach(r => st.put(r, r.key)); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+    }
+    function lParseCsv(text) {
+        const rows = []; let row = [], cur = '', inQ = false;
+        for (let i = 0; i < text.length; i++) {
+            const c = text[i];
+            if (inQ) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else inQ = false; } else cur += c; }
+            else if (c === '"') inQ = true;
+            else if (c === ',') { row.push(cur); cur = ''; }
+            else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+            else cur += c;
+        }
+        if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+        return rows;
+    }
+    const lKey = (bank, seq, opt, mod) => { const a = onlyDigits(seq) || onlyDigits(opt), b = onlyDigits(mod); return a && b ? `${String(bank).trim()}_${a}_${b}` : null; };
+    function lNormBlock(t) { return String(t || '').split(/\r?\n(?=[#*]{10,})/)[0].replace(/^\s*={10,}\s*\r?\n/, '').replace(/\r?\n\s*={10,}\s*$/, '').trim(); }
+    function lRowToBlock(r) {
+        const v = x => (x ?? '');
+        const hm = (r.historyIndex || '').match(/第(\d+)頁-(\d+)\/(\d+)\s*\(總第(\d+)筆\)/);
+        const sel = String(r.eventArg || '').split(':').pop() || 'Select$0';
+        const wd = (a, d) => `${v(a)}${d ? ` (其他說明：${d})` : ''}`;
+        const L = [`【機構類別】${v(r.bankType)}`, `【銀 行 別】${v(r.bankCode)} ${v(r.bankName)}`, `【選單代碼】${v(r.optValue)}`, `【選單名稱】${v(r.optText)}`, `【結案狀態】${r.closed || '未知'}`,
+            hm ? `【歷程筆數】第 ${hm[1]} 頁 - 第 ${hm[2]} / ${hm[3]} 筆 (${sel} | 專案累計第 ${hm[4]} 筆)` : `【歷程筆數】第 1 頁 - 第 1 / 1 筆 (${sel} | 專案累計第 1 筆)`,
+            `【清單資訊】專案序號：${r.seqNo || '無'} | 機構代號：${r.orgCode || '無'} | 最後修改時間：${r.lastModTime || '無'}`, `------------------------------------------------------------`,
+            `【專案名稱】${v(r.projectName)} | 是否續辦：${r.isContinue === '是' ? '是 (本專案為續辦)' : '否'}`, `【存款種類】${v(r.depositKind)}`, `【存  期】${wd(r.depositPeriod, r.depositPeriodDesc)}`,
+            `【專案目的】${wd(r.projectPurpose, r.projectPurposeDesc)}`, `【適用對象】${wd(r.objectScope, r.objectDesc)}`, `【條件限制】${v(r.condition)}`, `【條件說明】${r.conditionDesc || '無'}`,
+            `【專案起訖】起日：${r.startDate || '無'} ～ 訖日：${r.endDate || '無'}`, `【計息方式】${wd(r.interestWay, r.interestWayDesc)}`, `【最高優惠利率(%)】${r.highestRate || '無'}`,
+            `【專案目標金額(億元)】${r.projectTarget || '無'}`, `【填 寫 人】姓名：${v(r.userName)} | 聯絡電話：${v(r.userPhone)}`, `【部門經理】姓名：${v(r.managerName)} | 聯絡電話：${v(r.managerPhone)}`,
+            `【本次調整說明】${r.modifyDesc || '無'} (調整生效日：${r.validDate || '無'})`];
+        if (r.pdfStatus) L.push(`【產品說明書】${r.pdfType || '—'}｜${r.pdfStatus}${r.pdfFileName ? `｜檔名：${r.pdfFileName}` : ''}`);
+        return L.join('\r\n');
+    }
+    const lRec = (key, row) => ({ key, sortKey: `${String(row.bankType || '').split('-')[0]}|${key}`, block: lNormBlock(lRowToBlock(row)), row });
+    function lCsvText(rows) { const e = x => `"${String(x ?? '').replace(/"/g, '""')}"`; return '﻿' + [L_HEADERS.map(e).join(','), ...rows.map(r => L_KEYS.map(k => e(r[k])).join(','))].join('\r\n'); }
+    async function lReadFile(dirName, fileName) { try { const d = await LOCAL.dir.getDirectoryHandle(dirName); return await (await d.getFileHandle(fileName)).getFile(); } catch (e) { return null; } }
+    async function lWriteFile(dirName, fileName, data, mime) {
+        const d = dirName ? await LOCAL.dir.getDirectoryHandle(dirName, { create: true }) : LOCAL.dir;
+        const w = await (await d.getFileHandle(fileName, { create: true })).createWritable(); await w.write(data instanceof Blob ? data : new Blob([data], { type: mime || 'text/plain;charset=utf-8' })); await w.close();
+    }
+    // 開始前：取得資料夾（沿用抓取腳本記住的資料夾；必須在按鈕點擊中呼叫）
+    async function lPickDir(forceNew) {
+        if (typeof window.showDirectoryPicker !== 'function') throw new Error('這個瀏覽器不能選資料夾（請用 Edge 或 Chrome）');
+        let h = forceNew ? null : LOCAL.handle;
+        if (h) {
+            let p = 'prompt'; try { p = await h.queryPermission({ mode: 'readwrite' }); } catch (e) {}
+            if (p !== 'granted') { try { p = await h.requestPermission({ mode: 'readwrite' }); } catch (e) { p = 'denied'; } }
+            if (p === 'granted') return h;
+        }
+        h = await window.showDirectoryPicker({ id: 'birp11_pdf', mode: 'readwrite' });
+        await lPut('pdf_dir_handle', h); LOCAL.handle = h;
+        return h;
+    }
+    // 讀地端比對基準：資料夾的完整版快照 vs 瀏覽器資料庫，取筆數較多的一份
+    async function lLoadBase() {
+        let folder = [], ft = '';
+        const f = await lReadFile(L_SNAP_DIR, L_SNAP);
+        if (f) {
+            const rows = lParseCsv((await f.text()).replace(/^﻿/, ''));
+            const h = (rows[0] || []).map(x => x.trim()), idx = L_HEADERS.map(n => h.indexOf(n));
+            if (h.indexOf('銀行代碼') >= 0 && h.indexOf('最後修改時間') >= 0) rows.slice(1).forEach(r => {
+                if (r.length < 3) return; const row = {}; L_KEYS.forEach((k, n) => { row[k] = idx[n] >= 0 ? (r[idx[n]] ?? '') : ''; });
+                const key = lKey(row.bankCode, row.seqNo, row.optValue, row.lastModTime); if (key) folder.push(lRec(key, row));
+            });
+            ft = new Date(f.lastModified).toLocaleString('zh-TW', { hour12: false });
+        }
+        const idb = (await lMasterAll()).filter(r => r && r.key && r.row);
+        const useFolder = folder.length && folder.length >= idb.length;
+        const base = useFolder ? folder : idb;
+        LOCAL.base = useFolder ? `資料夾「${L_SNAP_DIR}/${L_SNAP}」（${folder.length.toLocaleString()} 筆，${ft}）` : `瀏覽器資料庫（${idb.length.toLocaleString()} 筆）`;
+        base.forEach(r => {
+            LOCAL.map.set(r.key, r);
+            const m = String(r.key).match(/^([^_]+)_(\d+)_(\d+)$/); if (!m) return;
+            const pk = `${m[1]}_${m[2]}`;
+            if (!LOCAL.byProj.has(pk)) LOCAL.byProj.set(pk, new Set()); LOCAL.byProj.get(pk).add(r.key);
+            if (!LOCAL.latest.has(pk) || m[3] > LOCAL.latest.get(pk)) LOCAL.latest.set(pk, m[3]);
+        });
+        // 清點資料夾內既有的說明書（依檔名前三段 = 銀行代碼_專案序號_最後修改時間）
+        const scan = async (dir, depth, prefix) => {
+            for await (const e of dir.values()) {
+                if (e.kind === 'file') { const m = e.name.match(/^([^_]+)_(\d+)_(\d+)_/); if (m) { const k = `${m[1]}_${m[2]}_${m[3]}`; if (!LOCAL.pdf.has(k)) LOCAL.pdf.set(k, []); LOCAL.pdf.get(k).push({ dir, name: e.name, path: prefix + e.name }); } }
+                else if (e.kind === 'directory' && depth === 0 && !e.name.startsWith('_')) await scan(e, 1, `${e.name}/`);
+            }
+        };
+        try { await scan(LOCAL.dir, 0, ''); } catch (e) { log('⚠️ 清點地端說明書失敗：' + e.message, '#fde68a'); }
+    }
+    const lHas = (gk, mod) => LOCAL.map.has(`${gk}_${mod}`);
+    // 跑完後寫回：瀏覽器資料庫、資料夾快照、比對紀錄、執行紀錄
+    async function lSave(a81) {
+        const today = new Date(), p2 = n => String(n).padStart(2, '0');
+        const ymdDash = `${today.getFullYear()}-${p2(today.getMonth() + 1)}-${p2(today.getDate())}`;
+        // 刪除：系統上已不存在的歷程（連同說明書）
+        for (const k of LOCAL.del) {
+            LOCAL.map.delete(k);
+            for (const f of (LOCAL.pdf.get(k) || [])) { try { await f.dir.removeEntry(f.name); LOCAL.pdfDel++; } catch (e) { console.warn('刪除地端說明書失敗', f.name, e); } }
+            LOCAL.pdf.delete(k);
+        }
+        LOCAL.add.forEach((r, k) => LOCAL.map.set(k, r));
+        // 結案狀態依 A8.1
+        LOCAL.map.forEach(rec => {
+            const m = String(rec.key).match(/^([^_]+)_(\d+)_/); const a = m && a81.get(`${m[1]}_${m[2]}`); if (!a || !rec.row) return;
+            const c = a.closed === 'Y' ? '已結案' : '未結案';
+            if (rec.row.closed !== c) { rec.row.closed = c; rec.block = lNormBlock(lRowToBlock(rec.row)); }
+        });
+        const all = Array.from(LOCAL.map.values()).sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
+        await lMasterReplace(all);
+        const known = new Set(((await lGet('known_row_keys')) || []).filter(k => LOCAL.map.has(k))); all.forEach(r => known.add(r.key));
+        await lPut('known_row_keys', Array.from(known));
+        await lWriteFile(L_SNAP_DIR, L_SNAP, lCsvText(all.map(r => r.row)), 'text/csv;charset=utf-8');
+        // 比對紀錄（抓取腳本快速模式用）：依新的完整資料重建；這次檢查過的專案記為今天已核對
+        let old = null; try { const f = await lReadFile(L_SNAP_DIR, L_CMP); if (f) old = JSON.parse(await f.text()); } catch (e) {}
+        if (!old) old = await lGet('compare_log');
+        const projects = {};
+        all.forEach(rec => {
+            const m = String(rec.key).match(/^([^_]+)_(\d+)_(\d+)$/); if (!m) return;
+            const pk = `${m[1]}_${m[2]}`, r = rec.row || {};
+            const p = projects[pk] || (projects[pk] = { 銀行代碼: m[1], 銀行名稱: r.bankName || '', 機構類別: r.bankType || '', 專案名稱: r.projectName || r.optText || '', 歷程: {} });
+            p.歷程[m[3]] = { 說明書: String(r.pdfStatus || '').replace(/^[^\p{L}\p{N}]+/u, '') || '未記錄', 檔案: r.pdfFileName || '' };
+        });
+        Object.entries(projects).forEach(([pk, p]) => {
+            const mods = Object.keys(p.歷程).sort(); p.最新歷程 = mods[mods.length - 1];
+            const a = a81.get(pk), o = old && old.projects && old.projects[pk];
+            p.a81LastMod = a ? a.lastMod : (o && o.a81LastMod) || p.最新歷程;
+            p.結案 = a ? a.closed : (o && o.結案) || ''; p.專案起日 = a ? a.start : (o && o.專案起日) || ''; p.專案訖日 = a ? a.end : (o && o.專案訖日) || '';
+            p.最後核對 = LOCAL.checked.has(pk) ? ymdDash : (o && o.最後核對) || '';
+        });
+        const clean = !isStopped && !sessionExpired && !summary.fail.length;
+        const cmp = {
+            說明: '專案利率自動抓取的比對紀錄（加速用）。下次執行時與 A8.1 比對，決定要去 A8.2 檢查哪些專案。', version: 1,
+            updatedAt: today.toLocaleString('zh-TW', { hour12: false }),
+            lastRun: { startedAt: startedAt.toISOString(), status: clean ? '完成' : '中斷', mode: 'daily', by: '手機版每日更新 v' + VERSION },
+            lastCompletedRun: clean ? { startedAt: startedAt.toISOString(), startDate: ymdDash, window: { from: ymdDash, to: ymdDash }, by: '手機版每日更新 v' + VERSION } : (old && old.lastCompletedRun) || null,
+            projectCount: Object.keys(projects).length, projects
+        };
+        await lPut('compare_log', cmp);
+        try { await lWriteFile(L_SNAP_DIR, L_CMP, JSON.stringify(cmp, null, 1), 'application/json;charset=utf-8'); } catch (e) { console.warn('比對紀錄寫入失敗', e); }
+        return all.length;
+    }
+
     // ---------- 面板 ----------
     const old = document.getElementById('_cbc_daily_panel'); if (old) old.remove();
     const panel = document.createElement('div');
@@ -1518,11 +1683,35 @@
 
     const DRY = { on: false };
     // 開始前讓使用者選「更新」或「試跑」
+    LOCAL.handle = await lGet('pdf_dir_handle');
+    LOCAL.sub = (await lGet('pdf_use_subfolder')) === true;
+    const L_PREF = '_cbc_daily_local';
     await new Promise(resolve => {
         step('準備好了', `網站：${SITE}`);
-        formEl.innerHTML = `<div style="font-size:12.5px;color:#cbd5e1;margin-bottom:4px;">會抓取系統上「上次更新後」新增、調整或刪除的專案與產品說明書，直接更新手機版網站。一般 3～10 分鐘，過程中請不要關閉這個分頁。</div>`;
-        addBtn('▶ 開始更新手機版', '#16a34a', () => { btnsEl.innerHTML = ''; formEl.innerHTML = ''; resolve(); }).style.fontWeight = 'bold';
-        addBtn('🧪 試跑（只下載結果檔，不上傳）', '#475569', () => { DRY.on = true; btnsEl.innerHTML = ''; formEl.innerHTML = ''; resolve(); });
+        let wantLocal = false; try { wantLocal = localStorage.getItem(L_PREF) === '1'; } catch (e) {}
+        const canPick = typeof window.showDirectoryPicker === 'function';
+        formEl.innerHTML = `<div style="font-size:12.5px;color:#cbd5e1;margin-bottom:4px;">會抓取系統上「上次更新後」新增、調整或刪除的專案與產品說明書，直接更新手機版網站。一般 3～10 分鐘，過程中請不要關閉這個分頁。</div>
+          <div style="background:#0f172a;border:1px solid #334155;border-radius:6px;padding:8px 10px;margin-top:8px;">
+            <label style="display:flex;gap:6px;align-items:flex-start;cursor:pointer;font-size:13px;"><input type="checkbox" id="_cd_local" ${wantLocal && canPick ? 'checked' : ''} ${canPick ? '' : 'disabled'} style="margin-top:3px;width:16px;height:16px;">
+              <span><b>同時更新地端資料</b><br><span style="font-size:12px;color:#94a3b8;">與「專案利率抓取腳本」共用同一個資料夾：新的產品說明書存進去、已刪除的移除，並更新「_資料庫/完整版_最新.csv」與比對紀錄（主檔匯入這個 CSV 就是最新）。</span></span></label>
+            <div id="_cd_ldir" style="font-size:12px;color:#a7f3d0;margin:4px 0 0 22px;">${canPick ? (LOCAL.handle ? `資料夾：「${LOCAL.handle.name}」（沿用抓取腳本上次選的）　<a href="#" id="_cd_lnew" style="color:#93c5fd;">改選資料夾</a>` : '第一次會請你選資料夾（建議選抓取腳本存說明書的那個）') : '這個瀏覽器不能選資料夾，請用 Edge 或 Chrome'}</div>
+            <div id="_cd_lmsg" style="font-size:12px;color:#fca5a5;margin:2px 0 0 22px;"></div>
+          </div>`;
+        const lnew = formEl.querySelector('#_cd_lnew');
+        if (lnew) lnew.onclick = async e => { e.preventDefault(); try { LOCAL.dir = await lPickDir(true); formEl.querySelector('#_cd_ldir').textContent = `資料夾：「${LOCAL.dir.name}」`; formEl.querySelector('#_cd_local').checked = true; } catch (x) { if (x.name !== 'AbortError') formEl.querySelector('#_cd_lmsg').textContent = x.message; } };
+        const go = async dry => {
+            const cb = formEl.querySelector('#_cd_local');
+            LOCAL.on = !!(cb && cb.checked);
+            try { localStorage.setItem(L_PREF, LOCAL.on ? '1' : '0'); } catch (e) {}
+            if (LOCAL.on && !LOCAL.dir) {
+                try { LOCAL.dir = await lPickDir(false); }
+                catch (x) { formEl.querySelector('#_cd_lmsg').textContent = x.name === 'AbortError' ? '沒有選資料夾：請再按一次，或取消勾選「同時更新地端資料」' : '無法使用資料夾：' + x.message; return; }
+            }
+            if (dry) DRY.on = true;
+            btnsEl.innerHTML = ''; formEl.innerHTML = ''; resolve();
+        };
+        addBtn('▶ 開始更新手機版', '#16a34a', () => go(false)).style.fontWeight = 'bold';
+        addBtn('🧪 試跑（只下載結果檔，不上傳、不寫地端）', '#475569', () => go(true));
     });
     if (!panel.isConnected) { clearInterval(keepAlive); return; }
     const stopBtn = addBtn('⏸ 停止（已抓到的仍會更新上去）', '#b91c1c', () => { isStopped = true; stopBtn.disabled = true; stopBtn.textContent = '正在停止…'; });
@@ -1561,6 +1750,12 @@
         groups.forEach((g, k) => latestMod.set(k, g.reduce((m, r) => String(r[33] || '') > m ? String(r[33] || '') : m, '')));
         log(`網站資料：${groups.size.toLocaleString()} 個專案、${D.recs.length.toLocaleString()} 筆歷程（月報 ${D.targetMonth || '—'}，上次更新 ${new Date(D.dailyAt || D.savedAt).toLocaleString('zh-TW', { hour12: false })}）`);
         log(`雲端說明書：${remotePdfPrefix.size.toLocaleString()} 份`);
+        if (LOCAL.on) {
+            step('① 讀取地端資料…');
+            await lLoadBase();
+            log(`地端：資料夾「${LOCAL.dir.name}」；比對基準 ${LOCAL.base}；說明書 ${LOCAL.pdf.size.toLocaleString()} 份`);
+            if (!LOCAL.map.size) { LOCAL.on = false; LOCAL.note = '地端沒有資料（資料夾沒有「_資料庫/完整版_最新.csv」、瀏覽器資料庫也是空的），這次不更新地端。請先執行一次專案利率抓取腳本。'; log('⚠️ ' + LOCAL.note, '#fde68a'); }
+        }
 
         // ---------- 3. A8.2 起始頁與兩類銀行清單 ----------
         step('② 讀取機構類別與銀行清單…'); bar(5);
@@ -1629,6 +1824,24 @@
             if (!groups.has(k)) { todo.set(k, r); cNew++; }
             else if (latestMod.get(k) !== r.lastMod) { todo.set(k, r); cChg++; }
             else if (r.lastMod >= recentFrom) { todo.set(k, r); cRecent++; }
+        }
+        if (LOCAL.on) {
+            let ln = 0, lc = 0;
+            for (const [k, r] of a81) {
+                const lm = LOCAL.latest.get(k);
+                if (lm === r.lastMod) continue;
+                if (!lm) ln++; else lc++;
+                if (!todo.has(k)) todo.set(k, r);
+            }
+            if (ln > Math.max(50, LOCAL.latest.size * 0.1)) {
+                LOCAL.on = false; LOCAL.note = `地端資料缺 ${ln} 個專案，落後太多，這次不更新地端（請先執行一次專案利率抓取腳本「快速」模式）。`;
+                log('⚠️ ' + LOCAL.note, '#fde68a');
+                for (const [k, r] of Array.from(todo)) { if (!(!groups.has(k) || latestMod.get(k) !== r.lastMod || r.lastMod >= recentFrom)) todo.delete(k); }
+            } else if (ln || lc) log(`地端另需補抓：新專案 ${ln}、有異動 ${lc}（合計要檢查 ${todo.size} 個專案）`);
+            // 地端有、A8.1 已沒有的專案 → 已從系統刪除
+            const lGone = Array.from(LOCAL.byProj.keys()).filter(k => !a81.has(k) && bankInfo.has(k.split('_')[0]));
+            if (LOCAL.on && lGone.length > MAX_DELETE_PROJ) log(`⚠️ 地端消失的專案超過 ${MAX_DELETE_PROJ} 個，疑似讀取異常，本次不刪除`, '#fca5a5');
+            else if (LOCAL.on) lGone.forEach(k => LOCAL.byProj.get(k).forEach(x => LOCAL.del.add(x)));
         }
         const delPdfPaths = new Set();     // 系統已刪除歷程的說明書：一併從 GitHub 刪除
         const goneProj = Array.from(groups.keys()).filter(k => !a81.has(k) && bankInfo.has(k.split('_')[0]));
@@ -1719,7 +1932,8 @@
                             const it = items[i];
                             const mod = onlyDigits(it.lastModTime);
                             if (mod) seenMods.add(mod);
-                            if (mod && oldMods.has(mod)) continue;
+                            const lNeed = LOCAL.on && mod && !lHas(gk, mod);
+                            if (mod && oldMods.has(mod) && !lNeed) continue;
                             // 新歷程：點「選擇」讀明細
                             const docSel = await postAndParseWithCheck(postUrl, buildPostData(pageDoc, {
                                 '__EVENTTARGET': 'ctl00$ContentPlaceHolder1$gvPIRM', '__EVENTARGUMENT': it.eventArg,
@@ -1731,11 +1945,18 @@
                             const recs = parseTxtContent(ex.text);
                             if (!recs.length) { summary.fail.push(`${bankOpt.text}｜${projOpt.text}：明細無法解析`); continue; }
                             const nr = recs[0];
-                            newNorm.push(nr);
+                            if (!(mod && oldMods.has(mod))) newNorm.push(nr);
                             const ro = ex.rowObj;
                             if (ro.userName || ro.userPhone || ro.managerName || ro.managerPhone) newContacts[`${nr.groupKey}|${nr.lastModTime}`] = [ro.userName || '', ro.userPhone || '', ro.managerName || '', ro.managerPhone || ''];
                             // 產品說明書
-                            try { await fetchPdf(docSel, typeOpt, bankOpt, projOpt, it); } catch (pe) { if (pe.message === 'SESSION_EXPIRED') throw pe; summary.pdfFail++; log(`說明書失敗：${bankOpt.text}｜${projOpt.text}（${pe.message}）`, '#fca5a5'); }
+                            let pinfo = null;
+                            try { pinfo = await fetchPdf(docSel, typeOpt, bankOpt, projOpt, it, lNeed); } catch (pe) { if (pe.message === 'SESSION_EXPIRED') throw pe; summary.pdfFail++; log(`說明書失敗：${bankOpt.text}｜${projOpt.text}（${pe.message}）`, '#fca5a5'); }
+                            if (lNeed) {
+                                const lk = lKey(bankOpt.code, it.seqNo, projOpt.code, it.lastModTime);
+                                const a = a81.get(gk);
+                                if (lk) LOCAL.add.set(lk, lRec(lk, Object.assign({}, ro, { closed: a ? (a.closed === 'Y' ? '已結案' : '未結案') : '' },
+                                    pinfo ? { pdfType: pinfo.type || '', pdfStatus: pinfo.status || '', pdfFileName: pinfo.path || '' } : {})));
+                            }
                             await sleep(110);
                         }
                         globalIdx += items.length;
@@ -1749,6 +1970,10 @@
                         await sleep(110);
                     }
                     if (isStopped) break;   // 這個專案沒有完整讀完：本次不更新它，下次會再抓
+                    if (LOCAL.on) {
+                        LOCAL.checked.add(gk);
+                        if (seenMods.size) (LOCAL.byProj.get(gk) || new Set()).forEach(k => { if (!seenMods.has(k.split('_')[2])) LOCAL.del.add(k); });
+                    }
                     // 系統上已不存在的舊歷程
                     const delRecs = !seenMods.size ? [] : oldRecs.filter(r => !seenMods.has(String(r[33])));
                     if (!newNorm.length && !delRecs.length) continue;
@@ -1777,33 +2002,66 @@
             }
         }
 
-        async function fetchPdf(docSel, typeOpt, bankOpt, projOpt, it) {
+        async function fetchPdf(docSel, typeOpt, bankOpt, projOpt, it, lNeed) {
             const modEl = docSel.getElementById('ctl00_ContentPlaceHolder1_tbModifyDesc');
             const hasModify = !!(modEl && String(modEl.value ?? modEl.textContent ?? '').trim());
             let btn = docSel.getElementById(hasModify ? 'ctl00_ContentPlaceHolder1_btDownloadModify' : 'ctl00_ContentPlaceHolder1_btDownload');
-            let tag = hasModify ? '調整' : '原始';
-            if ((!btn || btn.disabled) && hasModify) { const f = docSel.getElementById('ctl00_ContentPlaceHolder1_btDownload'); if (f && !f.disabled) { btn = f; tag = '原始'; } }
-            if (!btn || btn.disabled || !btn.name) { summary.pdfNo++; return; }
+            let tag = hasModify ? '調整' : '原始', type = hasModify ? '本次調整之產品說明書' : '產品說明書';
+            if ((!btn || btn.disabled) && hasModify) { const f = docSel.getElementById('ctl00_ContentPlaceHolder1_btDownload'); if (f && !f.disabled) { btn = f; tag = '原始'; type = '產品說明書（找不到調整版按鈕，改下載原說明書）'; } }
             const seq = onlyDigits(it.seqNo) || onlyDigits(projOpt.code), mod = onlyDigits(it.lastModTime);
             const keyPrefix = `${sanitizeFileName(bankOpt.code, 10)}_${seq}_${mod}`;
-            if (remotePdfPrefix.has(keyPrefix)) return;
+            const localHas = LOCAL.pdf.has(keyPrefix);
+            const needRemote = !remotePdfPrefix.has(keyPrefix), needLocal = !!(lNeed || LOCAL.on) && !localHas;
+            if (localHas && LOCAL.on) { const e0 = LOCAL.pdf.get(keyPrefix)[0]; if (!needRemote) return { type, status: '✅ 已存檔（先前已下載）', path: e0.path }; }
+            if (!needRemote && !needLocal) return null;
+            if (!btn || btn.disabled || !btn.name) { summary.pdfNo++; return { type, status: '⚠️ 頁面上沒有下載按鈕', path: '' }; }
             const res = await postAndDownloadFile(postUrl, buildPostData(docSel, {
                 '__EVENTTARGET': '', '__EVENTARGUMENT': '',
                 [btn.name]: btn.getAttribute('value') || btn.value || '',
                 'ctl00$ContentPlaceHolder1$drpListBKTYPE': typeOpt.rawValue, 'ctl00$ContentPlaceHolder1$drpListBK': bankOpt.rawValue,
                 'ctl00$ContentPlaceHolder1$drpListProjectname': projOpt.rawValue
             }));
-            if (!res.ok) { if (res.noDoc) summary.pdfNo++; else { summary.pdfFail++; log(`說明書：${bankOpt.text}｜${projOpt.text}（${res.reason}）`, '#fde68a'); } return; }
+            if (!res.ok) {
+                if (res.noDoc) { summary.pdfNo++; return { type, status: '⚠️ 產品說明書未上傳或不存在', path: '' }; }
+                summary.pdfFail++; log(`說明書：${bankOpt.text}｜${projOpt.text}（${res.reason}）`, '#fde68a'); return { type, status: `❌ ${res.reason}`, path: '' };
+            }
             const det = await detectExtension(res.blob, res.origName);
-            if (!det.isPdf) { summary.pdfNo++; log(`說明書不是 PDF（${det.ext}），手機版無法連結：${bankOpt.text}｜${projOpt.text}`, '#fde68a'); return; }
-            const fileName = `${keyPrefix}_${tag}_${sanitizeFileName(projOpt.text, 30)}.pdf`;
-            if (res.blob.size > 95 * 1048576) { summary.pdfFail++; log(`說明書超過 GitHub 單檔上限：${fileName}`, '#fde68a'); return; }
-            if (DRY.on) { summary.pdfOk++; remotePdfPrefix.add(keyPrefix); return; }
-            const blob = await gh(`${REPO}/git/blobs`, { method: 'POST', body: { content: bytesToB64(await res.blob.arrayBuffer()), encoding: 'base64' } });
-            pdfEntries.push({ path: `${pdfBase}/${fileName}`, mode: '100644', type: 'blob', sha: blob.sha });
-            remotePdfPrefix.add(keyPrefix);
-            summary.pdfOk++;
+            const fileName = `${keyPrefix}_${tag}_${sanitizeFileName(projOpt.text, 30)}${det.ext}`;
+            let out = localHas ? { type, status: '✅ 已存檔（先前已下載）', path: LOCAL.pdf.get(keyPrefix)[0].path } : null;
+            // 地端：任何格式都存（與抓取腳本相同）
+            if (needLocal && !DRY.on) {
+                try {
+                    const folderName = `${sanitizeFileName(bankOpt.code, 10)}_${sanitizeFileName(bankOpt.text, 20)}`;
+                    const dir = LOCAL.sub ? await LOCAL.dir.getDirectoryHandle(folderName, { create: true }) : LOCAL.dir;
+                    const w = await (await dir.getFileHandle(fileName, { create: true })).createWritable(); await w.write(res.blob); await w.close();
+                    const path = (LOCAL.sub ? folderName + '/' : '') + fileName;
+                    LOCAL.pdf.set(keyPrefix, [{ dir, name: fileName, path }]); LOCAL.pdfNew++;
+                    out = { type, status: `✅ 已存檔${det.isPdf ? '' : `（檔案格式：${det.ext.slice(1).toUpperCase()}）`}`, path };
+                } catch (e) { log(`地端說明書存檔失敗：${fileName}（${e.message}）`, '#fde68a'); out = { type, status: `❌ 地端存檔失敗：${e.message}`, path: '' }; }
+            }
+            // 雲端：只放 PDF
+            if (needRemote) {
+                if (!det.isPdf) { summary.pdfNo++; log(`說明書不是 PDF（${det.ext}），手機版無法連結：${bankOpt.text}｜${projOpt.text}`, '#fde68a'); return out; }
+                const rName = `${keyPrefix}_${tag}_${sanitizeFileName(projOpt.text, 30)}.pdf`;
+                if (res.blob.size > 95 * 1048576) { summary.pdfFail++; log(`說明書超過 GitHub 單檔上限：${rName}`, '#fde68a'); return out; }
+                if (DRY.on) { summary.pdfOk++; remotePdfPrefix.add(keyPrefix); return out; }
+                const blob = await gh(`${REPO}/git/blobs`, { method: 'POST', body: { content: bytesToB64(await res.blob.arrayBuffer()), encoding: 'base64' } });
+                pdfEntries.push({ path: `${pdfBase}/${rName}`, mode: '100644', type: 'blob', sha: blob.sha });
+                remotePdfPrefix.add(keyPrefix);
+                summary.pdfOk++;
+            }
+            return out;
         }
+
+        // ---------- 地端寫回（網站有沒有變動都要做） ----------
+        if (LOCAL.on && !DRY.on) {
+            step('⑤ 更新地端資料…');
+            try {
+                const n = await lSave(a81);
+                LOCAL.note = `地端已更新：新增 ${LOCAL.add.size} 筆、移除 ${LOCAL.del.size} 筆、說明書新存 ${LOCAL.pdfNew} 份、刪除 ${LOCAL.pdfDel} 份；「${LOCAL.dir.name}/${L_SNAP_DIR}/${L_SNAP}」共 ${n.toLocaleString()} 筆（主檔「匯入資料」選這個 CSV 即可）`;
+                log('💾 ' + LOCAL.note, '#86efac');
+            } catch (e) { LOCAL.note = '地端更新失敗：' + e.message; log('❌ ' + LOCAL.note, '#fca5a5'); }
+        } else if (LOCAL.on && DRY.on) log(`🧪 試跑：地端會新增 ${LOCAL.add.size} 筆、移除 ${LOCAL.del.size} 筆（未寫入）`);
 
         // ---------- 6. 組合新的網站資料 ----------
         // ---------- 提前結案（與電腦版 v3.7 相同規則）----------
@@ -1919,6 +2177,7 @@
         if (summary.delRows.length || summary.delProj.length) L.push(`🗑️ 系統已刪除：專案 ${summary.delProj.length} 個、歷程 ${summary.delRows.length} 筆`, ...summary.delProj.map(x => '  ' + x), ...summary.delRows.map(x => '  ' + x));
         if (summary.early.length) L.push(`🏁 提前結案 ${summary.early.length} 件`, ...summary.early.map(x => '  ' + x));
         L.push(`📄 說明書：新傳 ${summary.pdfOk}、無檔案 ${summary.pdfNo}、失敗 ${summary.pdfFail}`);
+        if (LOCAL.note) L.push(`💾 ${LOCAL.note}`);
         if (summary.fail.length) L.push(`⚠️ 未完成 ${summary.fail.length} 項（下次會再試）`, ...summary.fail.map(x => '  ' + x));
         L.forEach(x => log(x, /^⚠️|失敗/.test(x) ? '#fde68a' : null));
         if (updated && !DRY.on) addBtn('📱 開啟手機版網站', '#2563eb', () => window.open(SITE, '_blank'));
@@ -1928,6 +2187,11 @@
             a.download = `每日更新紀錄_${startedAt.toISOString().slice(0, 10)}.txt`; document.body.appendChild(a); a.click(); a.remove();
         });
         addBtn('✖ 關閉', '#334155', () => panel.remove());
+        if (LOCAL.on && LOCAL.dir && !DRY.on) {
+            const p2 = n => String(n).padStart(2, '0'), d = startedAt;
+            lWriteFile(L_LOGDIR, `每日更新紀錄_${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}.txt`,
+                '\uFEFF' + `手機版每日更新紀錄　${startedAt.toLocaleString('zh-TW', { hour12: false })}\r\n${stepEl.textContent}\r\n${subEl.textContent}\r\n\r\n` + logLines.join('\r\n')).catch(e => console.warn('執行紀錄寫入失敗', e));
+        }
     }
 
     } finally {
