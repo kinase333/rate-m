@@ -1,14 +1,15 @@
 /* 手機版每日更新（專案利率）
  * 用法：在「金融機構利率資訊通報系統（央）」任一頁按書籤「更新手機版」。
  * 流程：讀 GitHub 上的網站資料 → A8.1 找出有變動的專案 → A8.2 只抓新歷程與產品說明書 → 以電腦版（v3.7）相同規則重算 → 更新 index.html。
+ * v1.5：開始前可修改「比對區間」，重新檢查某段期間有異動的專案（與抓取腳本快速模式相同）。
  * v1.4：可勾選「同時更新地端」→ 一併更新「專案利率抓取腳本」的資料夾（產品說明書、_資料庫/完整版_最新.csv、比對紀錄）與瀏覽器資料庫。
  * 由「每日更新設定工具」填入加密設定後上傳到 GitHub，請勿手動修改 CONFIG_BOX。
  */
 (async function () {
     'use strict';
-    const VERSION = '1.4';
+    const VERSION = '1.5';
     const FIXED_KEY = 'cbc-rate-daily-update';   // 權杖不能以明碼放上 GitHub（會被 GitHub 自動作廢），所以用固定金鑰包一層
-    const CONFIG_BOX = /*CONFIG_START*/{"salt":"9vb8+y7Vaf3Iv/9DCWigwQ==","iv":"BfUdVk9rnz7eJJ7k","ct":"+X527Sb6ZND72LVjXufwDS0GNbB95B6rrDnAyh/vH6mj+vt//qweqXnS8xMBX78K6DsBB/9vp/Mb+I5POKN1eDTjv0tv8A9P9hUYEsipQoFbTD3mqrdC5rF0/jTbwZQSSPKhoi2NgePbRcZYFNfBO5VokHJbvFt5CFoPL35ppcenYNFKtfiZtV9I3hWaleHb/8VjaxUvV6MGVDbVHXroxGlvLhoRxKjvvFsiqYbZ4nZn0ABcOyA2Y8MK5pTiQ9GdeA6tcN7zQ/h6Ib2Q+hNxoiYEqAnWSMNZkw=="}/*CONFIG_END*/;
+    const CONFIG_BOX = /*CONFIG_START*/{"salt":"Z/g6RREPgABs5diO+ck7Ew==","iv":"cJ3mwXV8WSY1S2eh","ct":"FYZ0zoj168iMzYrHXm48/OHMWjYNiZt4CZXNMhbu3foLwRCciEs67gu3Jjb3JGRcE4AZLZx1GxtqXo7FzUrvc99VrQT4m5gdZvTTqlR4G2QhYDeOCbMZTzNJ2tCld5UrEikb/4A0G0RNEvrIi5y0PH/WMGDcB+cLDLDfLGVHoSygZqWuVzLYBLPdIzOlN2qSVWpYQVwEWNeq5URFfu4WurZa/kFtLWnRqaq9RgEoF1rSNEa8h21BLt7xZtV0QJnv23tlcZItVbxlPS+2f0GYBOtrqktYAFbVgQ=="}/*CONFIG_END*/;
     if (window.__cbcDailyRunning) { const p = document.getElementById('_cbc_daily_panel'); if (p) p.scrollIntoView(); return; }
     window.__cbcDailyRunning = true;
     try {
@@ -1686,6 +1687,7 @@
     LOCAL.handle = await lGet('pdf_dir_handle');
     LOCAL.sub = (await lGet('pdf_use_subfolder')) === true;
     const L_PREF = '_cbc_daily_local';
+    const RANGE = { from: '', to: '' };   // v1.5：手動比對區間（空白＝自動）
     await new Promise(resolve => {
         step('準備好了', `網站：${SITE}`);
         let wantLocal = false; try { wantLocal = localStorage.getItem(L_PREF) === '1'; } catch (e) {}
@@ -1696,7 +1698,26 @@
               <span><b>同時更新地端資料</b><br><span style="font-size:12px;color:#94a3b8;">與「專案利率抓取腳本」共用同一個資料夾：新的產品說明書存進去、已刪除的移除，並更新「_資料庫/完整版_最新.csv」與比對紀錄（主檔匯入這個 CSV 就是最新）。</span></span></label>
             <div id="_cd_ldir" style="font-size:12px;color:#a7f3d0;margin:4px 0 0 22px;">${canPick ? (LOCAL.handle ? `資料夾：「${LOCAL.handle.name}」（沿用抓取腳本上次選的）　<a href="#" id="_cd_lnew" style="color:#93c5fd;">改選資料夾</a>` : '第一次會請你選資料夾（建議選抓取腳本存說明書的那個）') : '這個瀏覽器不能選資料夾，請用 Edge 或 Chrome'}</div>
             <div id="_cd_lmsg" style="font-size:12px;color:#fca5a5;margin:2px 0 0 22px;"></div>
+          </div>
+          <div style="background:#0f172a;border:1px solid #334155;border-radius:6px;padding:8px 10px;margin-top:8px;font-size:13px;">
+            📅 比對區間：<b id="_cd_rtxt">自動（從上次更新那天起，至少近 ${RECHECK_DAYS} 天）</b>
+            <a href="#" id="_cd_rtog" style="color:#93c5fd;margin-left:6px;text-decoration:none;">▸ 修改</a>
+            <div id="_cd_redit" style="display:none;margin-top:6px;">
+              起 <input type="date" id="_cd_rfrom" style="font-size:12px;"> ～ 迄 <input type="date" id="_cd_rto" style="font-size:12px;">
+              <a href="#" id="_cd_rclr" style="color:#93c5fd;margin-left:6px;font-size:12px;">恢復自動</a>
+              <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">A8.1「最後修改時間」落在這段期間（含起訖當天）的專案，都會到 A8.2 重新檢查一次：補抓漏掉的歷程、移除已刪除的歷程與說明書。新專案、最後修改時間有變的專案不論區間一律檢查。區間越長越久（每 100 個專案約 1～2 分鐘）。</div>
+            </div>
           </div>`;
+        {
+            const $r = q => formEl.querySelector(q), today = new Date(), p2 = n => String(n).padStart(2, '0');
+            const td = `${today.getFullYear()}-${p2(today.getMonth() + 1)}-${p2(today.getDate())}`;
+            $r('#_cd_rto').value = td; $r('#_cd_rto').max = td; $r('#_cd_rfrom').max = td;
+            const show = () => { $r('#_cd_rtxt').textContent = RANGE.from ? `${RANGE.from.replace(/-/g, '/')} ～ ${(RANGE.to || td).replace(/-/g, '/')}（手動）` : `自動（從上次更新那天起，至少近 ${RECHECK_DAYS} 天）`; };
+            $r('#_cd_rtog').onclick = e => { e.preventDefault(); const ed = $r('#_cd_redit'), op = ed.style.display === 'none'; ed.style.display = op ? '' : 'none'; e.target.textContent = op ? '▾ 收合' : '▸ 修改'; };
+            const upd = () => { const f = $r('#_cd_rfrom').value, t = $r('#_cd_rto').value || td; if (f && f > t) { $r('#_cd_rtxt').textContent = '⚠️ 起日不能晚於迄日'; RANGE.from = ''; return; } RANGE.from = f; RANGE.to = t; show(); };
+            $r('#_cd_rfrom').onchange = upd; $r('#_cd_rto').onchange = upd;
+            $r('#_cd_rclr').onclick = e => { e.preventDefault(); $r('#_cd_rfrom').value = ''; $r('#_cd_rto').value = td; RANGE.from = ''; RANGE.to = ''; show(); };
+        }
         const lnew = formEl.querySelector('#_cd_lnew');
         if (lnew) lnew.onclick = async e => { e.preventDefault(); try { LOCAL.dir = await lPickDir(true); formEl.querySelector('#_cd_ldir').textContent = `資料夾：「${LOCAL.dir.name}」`; formEl.querySelector('#_cd_local').checked = true; } catch (x) { if (x.name !== 'AbortError') formEl.querySelector('#_cd_lmsg').textContent = x.message; } };
         const go = async dry => {
@@ -1814,16 +1835,20 @@
         const recentFrom = (() => {
             const d = new Date(); d.setDate(d.getDate() - RECHECK_DAYS);
             const last = new Date(D.dailyAt || D.savedAt || 0);
+            if (RANGE.from) return RANGE.from.replace(/-/g, '') + '000000';
             const a = ymd8(d), b = isNaN(last) || !last.getTime() ? a : ymd8(last);
             return (b < a ? b : a) + '000000';
         })();
-        const recentLabel = `${recentFrom.slice(0, 4)}/${+recentFrom.slice(4, 6)}/${+recentFrom.slice(6, 8)} 以後異動`;
+        const recentTo = RANGE.from && RANGE.to ? RANGE.to.replace(/-/g, '') + '235959' : '99999999999999';
+        const inRange = m => m >= recentFrom && m <= recentTo;
+        const fmt8 = x => `${x.slice(0, 4)}/${+x.slice(4, 6)}/${+x.slice(6, 8)}`;
+        const recentLabel = RANGE.from ? `區間 ${fmt8(recentFrom)}～${fmt8(recentTo)}［手動］異動` : `${fmt8(recentFrom)} 以後異動`;
         const todo = new Map();   // groupKey -> a81 row
         let cNew = 0, cChg = 0, cRecent = 0;
         for (const [k, r] of a81) {
             if (!groups.has(k)) { todo.set(k, r); cNew++; }
             else if (latestMod.get(k) !== r.lastMod) { todo.set(k, r); cChg++; }
-            else if (r.lastMod >= recentFrom) { todo.set(k, r); cRecent++; }
+            else if (inRange(r.lastMod)) { todo.set(k, r); cRecent++; }
         }
         if (LOCAL.on) {
             let ln = 0, lc = 0;
@@ -1836,7 +1861,7 @@
             if (ln > Math.max(50, LOCAL.latest.size * 0.1)) {
                 LOCAL.on = false; LOCAL.note = `地端資料缺 ${ln} 個專案，落後太多，這次不更新地端（請先執行一次專案利率抓取腳本「快速」模式）。`;
                 log('⚠️ ' + LOCAL.note, '#fde68a');
-                for (const [k, r] of Array.from(todo)) { if (!(!groups.has(k) || latestMod.get(k) !== r.lastMod || r.lastMod >= recentFrom)) todo.delete(k); }
+                for (const [k, r] of Array.from(todo)) { if (!(!groups.has(k) || latestMod.get(k) !== r.lastMod || inRange(r.lastMod))) todo.delete(k); }
             } else if (ln || lc) log(`地端另需補抓：新專案 ${ln}、有異動 ${lc}（合計要檢查 ${todo.size} 個專案）`);
             // 地端有、A8.1 已沒有的專案 → 已從系統刪除
             const lGone = Array.from(LOCAL.byProj.keys()).filter(k => !a81.has(k) && bankInfo.has(k.split('_')[0]));
