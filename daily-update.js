@@ -1,15 +1,17 @@
 /* 手機版每日更新（專案利率）
  * 用法：在「金融機構利率資訊通報系統（央）」任一頁按書籤「更新手機版」。
  * 流程：讀 GitHub 上的網站資料 → A8.1 找出有變動的專案 → A8.2 只抓新歷程與產品說明書 → 以電腦版（v3.7）相同規則重算 → 更新 index.html。
+ * v1.7：自動下載只留完整版 TXT（CSV 改按鈕下載）；勾選地端時，自動比對區間從「地端上次完成抓取那天」起，補齊中間的異動。
+ * v1.6：跑完自動下載「全機構專案利率明細彙整_完整版」TXT 與 CSV（需勾選同時更新地端），並可下載本次新抓的部分。
  * v1.5：開始前可修改「比對區間」，重新檢查某段期間有異動的專案（與抓取腳本快速模式相同）。
  * v1.4：可勾選「同時更新地端」→ 一併更新「專案利率抓取腳本」的資料夾（產品說明書、_資料庫/完整版_最新.csv、比對紀錄）與瀏覽器資料庫。
  * 由「每日更新設定工具」填入加密設定後上傳到 GitHub，請勿手動修改 CONFIG_BOX。
  */
 (async function () {
     'use strict';
-    const VERSION = '1.5';
+    const VERSION = '1.7';
     const FIXED_KEY = 'cbc-rate-daily-update';   // 權杖不能以明碼放上 GitHub（會被 GitHub 自動作廢），所以用固定金鑰包一層
-    const CONFIG_BOX = /*CONFIG_START*/{"salt":"Z/g6RREPgABs5diO+ck7Ew==","iv":"cJ3mwXV8WSY1S2eh","ct":"FYZ0zoj168iMzYrHXm48/OHMWjYNiZt4CZXNMhbu3foLwRCciEs67gu3Jjb3JGRcE4AZLZx1GxtqXo7FzUrvc99VrQT4m5gdZvTTqlR4G2QhYDeOCbMZTzNJ2tCld5UrEikb/4A0G0RNEvrIi5y0PH/WMGDcB+cLDLDfLGVHoSygZqWuVzLYBLPdIzOlN2qSVWpYQVwEWNeq5URFfu4WurZa/kFtLWnRqaq9RgEoF1rSNEa8h21BLt7xZtV0QJnv23tlcZItVbxlPS+2f0GYBOtrqktYAFbVgQ=="}/*CONFIG_END*/;
+    const CONFIG_BOX = /*CONFIG_START*/{"salt":"zspVaTHMUFUGBVK/cIW0Pg==","iv":"OoX4agl6ZV7CPmZm","ct":"nqVcjBfWlAZaJqDbQzQccB+u86ZOMQa1YBdDQC2kGBLS3QO2Q7ExXvKnC01oRmNa1m5DsLsmpcYNtFdBOfN8V0TrEV3zsPOQsuXhEc6bIPgWCttReDdps8MEPwXZZnLX3FD2E7zCB+Itex/U7E/sosL87NiuKj1Bpv6WGXuJhcqo0y9rZ4kEUIvp6juWgPJhhobB8u3QStSpMyt4xih+BTav+xTx8UVXxdRjy5r6dYXWGZiAcL7PHAS2ASByLAlbvenNaWUP39MiBidoR8IkdEK1udlEKLw6mA=="}/*CONFIG_END*/;
     if (window.__cbcDailyRunning) { const p = document.getElementById('_cbc_daily_panel'); if (p) p.scrollIntoView(); return; }
     window.__cbcDailyRunning = true;
     try {
@@ -1466,6 +1468,14 @@
             ft = new Date(f.lastModified).toLocaleString('zh-TW', { hour12: false });
         }
         const idb = (await lMasterAll()).filter(r => r && r.key && r.row);
+        // 地端上次完成抓取的日期（比對紀錄；沒有就用快照檔的時間）
+        try {
+            let cmp = null; const cf = await lReadFile(L_SNAP_DIR, L_CMP); if (cf) cmp = JSON.parse(await cf.text());
+            if (!cmp) cmp = await lGet('compare_log');
+            const sd = cmp && cmp.lastCompletedRun && cmp.lastCompletedRun.startDate;
+            if (sd) LOCAL.lastDate = String(sd).replace(/-/g, '').slice(0, 8);
+        } catch (e) {}
+        if (!LOCAL.lastDate && f) { const d = new Date(f.lastModified); LOCAL.lastDate = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; }
         const useFolder = folder.length && folder.length >= idb.length;
         const base = useFolder ? folder : idb;
         LOCAL.base = useFolder ? `資料夾「${L_SNAP_DIR}/${L_SNAP}」（${folder.length.toLocaleString()} 筆，${ft}）` : `瀏覽器資料庫（${idb.length.toLocaleString()} 筆）`;
@@ -1486,6 +1496,34 @@
         try { await scan(LOCAL.dir, 0, ''); } catch (e) { log('⚠️ 清點地端說明書失敗：' + e.message, '#fde68a'); }
     }
     const lHas = (gk, mod) => LOCAL.map.has(`${gk}_${mod}`);
+    const NEWROWS = [];   // v1.6：本次新抓的歷程（與抓取腳本「本次新抓」相同格式）
+    const lStamp = (d = new Date()) => { const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`; };
+    function lDownload(text, name, mime) {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    }
+    // 與抓取腳本 buildFullOutputs／downloadTxt 相同格式
+    function lTxtText(recs) {
+        const txt = []; let lt = null, lb = null;
+        recs.forEach(rec => {
+            const r = rec.row || {};
+            if (r.bankType !== lt) { txt.push(`${'*'.repeat(60)}\r\n🏛️ 機構類別：${r.bankType || '未分類'}\r\n${'*'.repeat(60)}`); lt = r.bankType; lb = null; }
+            const bl = `${r.bankCode || ''} ${r.bankName || ''}`.trim();
+            if (bl !== lb) { txt.push(`${'#'.repeat(60)}\r\n🏦 銀行別：${bl}（屬於：${r.bankType || ''}）\r\n${'#'.repeat(60)}`); lb = bl; }
+            txt.push(`${'='.repeat(60)}\r\n${rec.block}`);
+        });
+        return '﻿' + txt.join('\r\n\r\n') + '\r\n============================================================\r\n';
+    }
+    function lDownloadFull(kind) {
+        const recs = LOCAL.all || [], st = lStamp();
+        if (!kind || kind === 'txt') lDownload(lTxtText(recs), `全機構專案利率明細彙整_完整版_${st}.txt`, 'text/plain;charset=utf-8');
+        if (!kind || kind === 'csv') setTimeout(() => lDownload(lCsvText(recs.map(r => r.row)), `全機構專案利率明細彙整_完整版_${st}.csv`, 'text/csv;charset=utf-8'), kind ? 0 : 800);
+    }
+    function lDownloadNew() {
+        const st = lStamp(), recs = NEWROWS.map(r => lRec(lKey(r.bankCode, r.seqNo, r.optValue, r.lastModTime) || '', r)).sort((a, b) => (a.sortKey < b.sortKey ? -1 : 1));
+        lDownload(lTxtText(recs), `全機構專案利率明細彙整_本次新抓_${st}.txt`, 'text/plain;charset=utf-8');
+        setTimeout(() => lDownload(lCsvText(recs.map(r => r.row)), `全機構專案利率明細彙整_本次新抓_${st}.csv`, 'text/csv;charset=utf-8'), 800);
+    }
     // 跑完後寫回：瀏覽器資料庫、資料夾快照、比對紀錄、執行紀錄
     async function lSave(a81) {
         const today = new Date(), p2 = n => String(n).padStart(2, '0');
@@ -1504,6 +1542,7 @@
             if (rec.row.closed !== c) { rec.row.closed = c; rec.block = lNormBlock(lRowToBlock(rec.row)); }
         });
         const all = Array.from(LOCAL.map.values()).sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
+        LOCAL.all = all;
         await lMasterReplace(all);
         const known = new Set(((await lGet('known_row_keys')) || []).filter(k => LOCAL.map.has(k))); all.forEach(r => known.add(r.key));
         await lPut('known_row_keys', Array.from(known));
@@ -1719,6 +1758,7 @@
             $r('#_cd_rclr').onclick = e => { e.preventDefault(); $r('#_cd_rfrom').value = ''; $r('#_cd_rto').value = td; RANGE.from = ''; RANGE.to = ''; show(); };
         }
         const lnew = formEl.querySelector('#_cd_lnew');
+        { const rt = formEl.querySelector('#_cd_rtxt'); if (rt) rt.title = '勾選「同時更新地端資料」時，會再往前涵蓋到地端上次完成抓取那天'; }
         if (lnew) lnew.onclick = async e => { e.preventDefault(); try { LOCAL.dir = await lPickDir(true); formEl.querySelector('#_cd_ldir').textContent = `資料夾：「${LOCAL.dir.name}」`; formEl.querySelector('#_cd_local').checked = true; } catch (x) { if (x.name !== 'AbortError') formEl.querySelector('#_cd_lmsg').textContent = x.message; } };
         const go = async dry => {
             const cb = formEl.querySelector('#_cd_local');
@@ -1837,12 +1877,14 @@
             const last = new Date(D.dailyAt || D.savedAt || 0);
             if (RANGE.from) return RANGE.from.replace(/-/g, '') + '000000';
             const a = ymd8(d), b = isNaN(last) || !last.getTime() ? a : ymd8(last);
-            return (b < a ? b : a) + '000000';
+            let x = b < a ? b : a;
+            if (LOCAL.on && LOCAL.lastDate && LOCAL.lastDate < x) x = LOCAL.lastDate;   // v1.7：補齊地端上次抓取以後的期間
+            return x + '000000';
         })();
         const recentTo = RANGE.from && RANGE.to ? RANGE.to.replace(/-/g, '') + '235959' : '99999999999999';
         const inRange = m => m >= recentFrom && m <= recentTo;
         const fmt8 = x => `${x.slice(0, 4)}/${+x.slice(4, 6)}/${+x.slice(6, 8)}`;
-        const recentLabel = RANGE.from ? `區間 ${fmt8(recentFrom)}～${fmt8(recentTo)}［手動］異動` : `${fmt8(recentFrom)} 以後異動`;
+        const recentLabel = RANGE.from ? `區間 ${fmt8(recentFrom)}～${fmt8(recentTo)}［手動］異動` : `${fmt8(recentFrom)} 以後異動${LOCAL.on && LOCAL.lastDate && recentFrom.slice(0, 8) === LOCAL.lastDate ? '（地端上次完成抓取日起）' : ''}`;
         const todo = new Map();   // groupKey -> a81 row
         let cNew = 0, cChg = 0, cRecent = 0;
         for (const [k, r] of a81) {
@@ -1976,11 +2018,13 @@
                             // 產品說明書
                             let pinfo = null;
                             try { pinfo = await fetchPdf(docSel, typeOpt, bankOpt, projOpt, it, lNeed); } catch (pe) { if (pe.message === 'SESSION_EXPIRED') throw pe; summary.pdfFail++; log(`說明書失敗：${bankOpt.text}｜${projOpt.text}（${pe.message}）`, '#fca5a5'); }
-                            if (lNeed) {
-                                const lk = lKey(bankOpt.code, it.seqNo, projOpt.code, it.lastModTime);
+                            {
                                 const a = a81.get(gk);
-                                if (lk) LOCAL.add.set(lk, lRec(lk, Object.assign({}, ro, { closed: a ? (a.closed === 'Y' ? '已結案' : '未結案') : '' },
-                                    pinfo ? { pdfType: pinfo.type || '', pdfStatus: pinfo.status || '', pdfFileName: pinfo.path || '' } : {})));
+                                const full = Object.assign({}, ro, { closed: a ? (a.closed === 'Y' ? '已結案' : '未結案') : '' },
+                                    pinfo ? { pdfType: pinfo.type || '', pdfStatus: pinfo.status || '', pdfFileName: pinfo.path || '' } : {});
+                                NEWROWS.push(full);
+                                const lk = lKey(bankOpt.code, it.seqNo, projOpt.code, it.lastModTime);
+                                if (lNeed && lk) LOCAL.add.set(lk, lRec(lk, full));
                             }
                             await sleep(110);
                         }
@@ -2085,6 +2129,7 @@
                 const n = await lSave(a81);
                 LOCAL.note = `地端已更新：新增 ${LOCAL.add.size} 筆、移除 ${LOCAL.del.size} 筆、說明書新存 ${LOCAL.pdfNew} 份、刪除 ${LOCAL.pdfDel} 份；「${LOCAL.dir.name}/${L_SNAP_DIR}/${L_SNAP}」共 ${n.toLocaleString()} 筆（主檔「匯入資料」選這個 CSV 即可）`;
                 log('💾 ' + LOCAL.note, '#86efac');
+                lDownloadFull('txt'); log('📥 已下載「全機構專案利率明細彙整_完整版」TXT（瀏覽器「下載」資料夾）；CSV 需要時按下方按鈕', '#86efac');
             } catch (e) { LOCAL.note = '地端更新失敗：' + e.message; log('❌ ' + LOCAL.note, '#fca5a5'); }
         } else if (LOCAL.on && DRY.on) log(`🧪 試跑：地端會新增 ${LOCAL.add.size} 筆、移除 ${LOCAL.del.size} 筆（未寫入）`);
 
@@ -2205,7 +2250,10 @@
         if (LOCAL.note) L.push(`💾 ${LOCAL.note}`);
         if (summary.fail.length) L.push(`⚠️ 未完成 ${summary.fail.length} 項（下次會再試）`, ...summary.fail.map(x => '  ' + x));
         L.forEach(x => log(x, /^⚠️|失敗/.test(x) ? '#fde68a' : null));
+        if (!LOCAL.all && !DRY.on) log('💡 想要「全機構專案利率明細彙整_完整版」檔案，請在開始畫面勾選「同時更新地端資料」。', '#93c5fd');
         if (updated && !DRY.on) addBtn('📱 開啟手機版網站', '#2563eb', () => window.open(SITE, '_blank'));
+        if (LOCAL.all) { addBtn('📊 下載完整版 CSV（已合併）', '#10b981', () => lDownloadFull('csv')); addBtn('📥 下載完整版 TXT（已合併）', '#3b82f6', () => lDownloadFull('txt')); }
+        if (NEWROWS.length) addBtn(`🆕 只下載本次新抓的部分（${NEWROWS.length} 筆，TXT＋CSV）`, '#0891b2', lDownloadNew);
         addBtn('📝 下載這次的紀錄', '#475569', () => {
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob(['﻿' + `手機版每日更新紀錄　${startedAt.toLocaleString('zh-TW', { hour12: false })}\r\n${stepEl.textContent}\r\n${subEl.textContent}\r\n\r\n` + logLines.join('\r\n')], { type: 'text/plain;charset=utf-8' }));
