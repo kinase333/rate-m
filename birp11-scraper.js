@@ -1,11 +1,13 @@
-/* 專案利率自動抓取 v2.0（書籤版）
+/* 專案利率自動抓取 v2.1（書籤版）
+ * v2.1：視窗右上角加「✕」可直接關閉（抓取中會先確認，並保存進度、下載階段備份）。
  * v2.0：加抓 04 信用合作社（原本只抓 01A 本國銀行、03 外國及大陸銀行在台分行）；可做成書籤（由主檔「手機版網站更新」上傳到 GitHub 後，以書籤載入執行）。
  */
 (async function () {
     if (window.__birp11Running) { alert('專案利率自動抓取已經在執行中（右上角視窗）。'); return; }
     window.__birp11Running = true;
     try {
-    const SCRAPER_VERSION = '2.0';
+    const SCRAPER_VERSION = '2.1';
+    let scraperDone = false, loopStarted = false;
     // ==================== 0. IndexedDB 斷點續傳資料庫模組 (v2 支援分頁紀錄) ====================
     const DB_NAME = 'BIRP11_AutoScraper_DB';
     const STORE_NAME = 'ScraperState';
@@ -386,6 +388,7 @@
             <span id="_scrape_mini" style="display:none;font-size:12px;color:#86efac;white-space:nowrap;"></span>
             <button id="_scrape_min_btn" title="縮小 / 還原" style="${hdrBtnCss}">—</button>
             <button id="_scrape_home_btn" title="移回右上角" style="${hdrBtnCss}">⤢</button>
+            <button id="_scrape_x_btn" title="關閉" aria-label="關閉" style="${hdrBtnCss}">✕</button>
         </div>
         <div id="_scrape_body" style="padding:12px 18px 16px;max-height:calc(100vh - 90px);overflow:auto;">
         <div id="_scrape_type_status" style="margin-bottom:4px;color:#c084fc;font-weight:bold;">準備開始...</div>
@@ -460,6 +463,12 @@
             try { localStorage.removeItem(POS_KEY); } catch (e) {}
         };
         setInterval(updateMini, 1000);
+        panel.querySelector('#_scrape_x_btn').onclick = () => {
+            if (!scraperDone && !confirm('抓取還在進行中，要停止並關閉視窗嗎？\n\n進度會保存在瀏覽器，下次按書籤可從斷點繼續；目前已抓的部分會下載「階段備份」TXT。')) return;
+            isStopped = true;
+            panel.remove();
+            if (!loopStarted) window.__birp11Running = false;   // 還在開始前的選項畫面：直接結束，之後可重新按書籤
+        };
         // 需要使用者操作（選模式、選資料夾、結束畫面）時自動展開
         new MutationObserver(muts => {
             if (minimized && muts.some(m => m.addedNodes.length && m.target !== mini)) setMinimized(false);
@@ -2112,6 +2121,7 @@
 
     // ==================== 8. 五層主迴圈 (類別 -> 銀行 -> 專案 -> 分頁 Page$N -> 歷程 Select$N) ====================
     let baseDocForTypeSwitch = startDocA82;
+    loopStarted = true;
 
     // A8.2 的「包含已結案」勾選時會立即送出、重新產生專案選單 → 先模擬勾選一次
     if (!isStopped && startDocA82.getElementById('ctl00_ContentPlaceHolder1_cbClosed')) {
@@ -2632,6 +2642,7 @@
         await saveCheckpoint(state);
     }
 
+    scraperDone = true;
     if (window._birp11ExpandPanel) window._birp11ExpandPanel();
     btnGroup.innerHTML = `
         <button id="_dl_csv_btn" style="background:#10b981;color:#fff;border:none;padding:7px 12px;border-radius:4px;cursor:pointer;font-size:13px;width:100%;font-weight:bold;">📊 下載完整版 CSV（已合併）</button>
