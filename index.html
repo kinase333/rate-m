@@ -398,6 +398,7 @@ div.item.rv{cursor:pointer}
 main,.sheet-hd,.sheet-bd{zoom:var(--z)}
 .toolbar{top:calc(var(--toph,106px) / var(--z)) !important}
 .fix-note{margin:10px 0;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-size:13px}.fix-note div{margin-top:3px}.fix-note del{color:#94a3b8}.fix-note ins{text-decoration:none;font-weight:700}.fix-note span{color:#a16207;font-size:12px}.badge.fx{background:#fffbeb;color:#b45309;border:1px solid #fcd34d;margin-left:4px}
+.rv-types{flex-wrap:wrap;overflow:visible}.rv-types .chip{font-size:12.5px}.rv-types .chip.zero{opacity:.45}.rv-types .chip b{margin-left:2px}
 </style>
 </head>
 <body>
@@ -1653,7 +1654,9 @@ function showDetail(gk,vi){
 var BFULL={"0040000": "臺灣銀行", "0200000": "日商瑞穗銀行", "0050000": "臺灣土地銀行", "0220000": "美商美國銀行", "0060000": "合作金庫商業銀行", "0230000": "泰國盤谷銀行", "0070000": "第一商業銀行", "0250000": "菲律賓首都銀行", "0080000": "華南商業銀行", "0280000": "美商美國紐約銀行", "0090000": "彰化商業銀行", "0290000": "新加坡商大華銀行", "0110000": "上海商業儲蓄銀行", "0300000": "美商道富銀行", "0120000": "台北富邦商業銀行", "0370000": "法國興業銀行", "0130000": "國泰世華商業銀行", "0390000": "澳商澳盛銀行台北分行", "0160000": "高雄銀行", "0720000": "德商德意志銀行", "0170000": "兆豐國際商業銀行", "0750000": "香港商東亞銀行", "0180000": "全國農業金庫", "0760000": "美商摩根大通銀行", "0480000": "王道商業銀行", "0780000": "新加坡商星展銀行", "0520000": "渣打國際商業銀行", "0820000": "法商法國巴黎銀行", "0530000": "台中商業銀行", "0830000": "英商渣打銀行", "0540000": "京城商業銀行", "0850000": "新加坡商新加坡華僑銀行", "0810000": "滙豐(台灣)商業銀行", "0860000": "法商東方匯理銀行", "1010000": "瑞興商業銀行", "0920000": "瑞士商瑞士銀行", "1020000": "華泰商業銀行", "0930000": "荷蘭商安智銀行", "1030000": "臺灣新光商業銀行", "0970000": "美商富國銀行", "1080000": "陽信商業銀行", "0980000": "日商三菱東京日聯銀行", "1180000": "板信商業銀行", "3210000": "日商三井住友銀行", "1470000": "三信商業銀行", "3240000": "美商花旗銀行", "8030000": "聯邦商業銀行", "3250000": "香港上海匯豐銀行", "8050000": "遠東國際商業銀行", "3260000": "西班牙對外銀行", "8060000": "元大商業銀行", "3280000": "法商法國外貿銀行", "8070000": "永豐商業銀行", "3290000": "印尼商印尼人民銀行", "8080000": "玉山商業銀行", "3300000": "韓商韓亞銀行", "8090000": "凱基商業銀行", "3800000": "大陸商中國銀行台北分行", "8100000": "星展(台灣)商業銀行", "3810000": "大陸商交通銀行台北分行", "8120000": "台新國際商業銀行", "3820000": "大陸商中國建設銀行", "8160000": "安泰商業銀行", "8220000": "中國信託商業銀行", "0500000": "臺灣中小企業銀行", "0210000": "花旗(台灣)商業銀行", "8260000": "樂天國際商業銀行", "8230000": "將來商業銀行", "8240000": "連線商業銀行", "0150000": "中國輸出入銀行"};
 var HOL=['20260101','20260216','20260217','20260218','20260219','20260220','20260227','20260403','20260406','20260501','20260619','20260925','20260928','20261009','20261026','20261225',
   '20270101','20270204','20270205','20270208','20270209','20270210','20270301','20270405','20270406','20270430','20270609','20270915','20270928','20271011','20271025','20271224','20271231'];
-var RV={day:null,onlyBad:false,hideCont:false,nw:10,adj:3};
+var RV={day:null,onlyBad:false,hideCont:false,nw:10,adj:3,types:{}};
+var NGT=[['due_new','新增起日早於 T+10'],['due_adj','調整生效日早於 T+3'],['pre','專案起日前申報'],['dup','當日調整多次'],['sdc','修改專案起日'],['rt','說明利率與欄位不一致']];
+function ngTypes(r,adj){var C=rvCheck(r,adj,RV.day);if(C.ok)return [];var o=[];String(C.msg||'').split('；').forEach(function(m){var x=/當日只能調整一次/.test(m)?'dup':/專案起日不可修改/.test(m)?'sdc':/尚未開始/.test(m)?'pre':/欄位不一致/.test(m)?'rt':/早於 T\+|未填/.test(m)?(adj?'due_adj':'due_new'):null;if(x&&o.indexOf(x)<0)o.push(x)});return o}
 function rvYmd(d){return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)}
 function rvDate(s){return new Date(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8))}
 function rvBD(s){var w=rvDate(s).getDay();if(w===0||w===6)return false;return HOL.indexOf(s)<0}
@@ -1712,12 +1715,15 @@ function renderRev(){
   if(!S.rvOn){el.innerHTML='<div class="empty">每日資料覆核需在「資料」輸入第二層密碼開啟。</div>';return}
   if(!RV.day){var t=rvYmd(new Date());RV.day=rvBD(t)?t:rvStep(t,1)}
   var P=rvPick(RV.day),bad=function(L,a){return L.filter(function(r){return !rvCheck(r,a,RV.day).ok})};
-  var nw=P.nw.filter(function(r){return !(RV.hideCont&&isCont(r))&&!(RV.onlyBad&&rvCheck(r,false,RV.day).ok)});
-  var aj=P.adj.filter(function(r){return !(RV.onlyBad&&rvCheck(r,true,RV.day).ok)});
+  var selT=Object.keys(RV.types).filter(function(x){return RV.types[x]}),hasT=function(r,a){if(!selT.length)return true;var T=ngTypes(r,a);return selT.some(function(x){return T.indexOf(x)>=0})};
+  var nw=P.nw.filter(function(r){return !(RV.hideCont&&isCont(r))&&!(RV.onlyBad&&rvCheck(r,false,RV.day).ok)&&hasT(r,false)});
+  var aj=P.adj.filter(function(r){return !(RV.onlyBad&&rvCheck(r,true,RV.day).ok)&&hasT(r,true)});
+  var tc={};NGT.forEach(function(t){tc[t[0]]=0});P.nw.forEach(function(r){ngTypes(r,false).forEach(function(x){tc[x]++})});P.adj.forEach(function(r){ngTypes(r,true).forEach(function(x){tc[x]++})});
+  var tChips='<div class="chips rv-types" style="margin-top:8px">'+NGT.map(function(t){var on=!!RV.types[t[0]];return '<button class="chip u'+(tc[t[0]]?'':' zero')+'" data-rvt="'+t[0]+'" aria-pressed="'+on+'">'+t[1].replace('T+10','T+'+RV.nw).replace('T+3','T+'+RV.adj)+' <b>'+tc[t[0]]+'</b></button>'}).join('')+(selT.length?'<button class="chip" data-rvt="_clr">清除</button>':'')+'</div>';
   var maxMod=FULL.recs.reduce(function(m,r){return String(r[LM])>m?String(r[LM]):m},''),stale=maxMod&&maxMod.slice(0,12)<P.b&&rvYmd(new Date())>=RV.day;
   var iso=RV.day.slice(0,4)+'-'+RV.day.slice(4,6)+'-'+RV.day.slice(6,8);
   var h='<div class="toolbar"><div class="rv-nav"><button class="th-step" data-rv="prev" aria-label="上一營業日">‹</button><input type="date" class="fin" id="rvDate" value="'+iso+'"><button class="th-step" data-rv="next" aria-label="下一營業日">›</button><button class="chip" data-rv="today">今日</button></div>'+
-    '<div class="chips" style="margin-top:8px"><button class="chip u" data-rv="bad" aria-pressed="'+RV.onlyBad+'">只看不符</button><button class="chip" data-rv="cont" aria-pressed="'+RV.hideCont+'">隱藏續辦</button></div></div>';
+    '<div class="chips" style="margin-top:8px"><button class="chip u" data-rv="bad" aria-pressed="'+RV.onlyBad+'">只看不符</button><button class="chip" data-rv="cont" aria-pressed="'+RV.hideCont+'">隱藏續辦</button></div>'+tChips+'</div>';
   h+='<div class="card rv-info"><div>覆核範圍：<b>'+rvRoc(P.from,1)+' 17:00 後</b> ～ <b>'+rvRoc(P.to,1)+' 17:00</b>'+(rvBD(RV.day)?'':'<span class="rv-warn">（不是營業日）</span>')+'</div>'+
     '<div class="sm">新增起日須 ≥ <b>'+rvRoc(rvDue(RV.day,RV.nw),1)+'</b>（T+'+RV.nw+'）；調整生效日須 ≥ <b>'+rvRoc(rvDue(RV.day,RV.adj),1)+'</b>（T+'+RV.adj+'）（本日填報者）；T＝填報日，次一營業日為 T+1，前一營業日 17:00 後填報者以其填報日起算；調整專案另須在專案起日以後才能申報</div>'+
     '<div class="bstats"><div><b class="num">'+P.nw.length+'</b><span>新增</span></div><div><b class="num"'+(bad(P.nw,false).length?' style="color:var(--up)"':'')+'>'+bad(P.nw,false).length+'</b><span>新增不符</span></div><div><b class="num">'+P.adj.length+'</b><span>調整</span></div><div><b class="num"'+(bad(P.adj,true).length?' style="color:var(--up)"':'')+'>'+bad(P.adj,true).length+'</b><span>調整不符</span></div></div>'+
@@ -2043,6 +2049,7 @@ document.addEventListener('click',function(e){
     (async function(){if(FULL&&CT){FULL.cbox=await cbcSec.encrypt(CT,n2)}PWH2=await sha(n2);if(FULL){FULL.pwh2=PWH2;if(FULL._own)saveOwn()}S.pw2=n2;if(lsGet('cbc_pw2'))lsSet('cbc_pw2',n2);$('#pw2New').value='';toast('已變更。請重新匯出並上傳 index.html')})();return}
   if(t.id==='btnManual'){showManual();return}
   if(t.hasAttribute('data-look')){var lk=t.getAttribute('data-look');lsSet(lk==='fs'?'cbc_fs':'cbc_theme',t.getAttribute('data-val'));t.parentElement.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===t))});applyLook();renderAll();topH();return}
+  if(t.hasAttribute('data-rvt')){var tk=t.getAttribute('data-rvt');if(tk==='_clr')RV.types={};else RV.types[tk]=!RV.types[tk];renderRev();markLong();return}
   if(t.hasAttribute('data-rv')){var rk=t.getAttribute('data-rv');if(rk==='prev')RV.day=rvStep(RV.day,-1);else if(rk==='next')RV.day=rvStep(RV.day,1);else if(rk==='today'){var td=rvYmd(new Date());RV.day=rvBD(td)?td:rvStep(td,1)}else if(rk==='bad')RV.onlyBad=!RV.onlyBad;else if(rk==='cont')RV.hideCont=!RV.hideCont;renderRev();markLong();return}
   if(t.id==='qrCopy'){var u=siteUrl();(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){toast('已複製網址')},function(){prompt('請複製網址',u)});return}
   if(t.id==='qrShare'){navigator.share({title:'銀行存款專案利率',url:siteUrl()}).catch(function(){});return}
