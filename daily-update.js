@@ -1,6 +1,7 @@
 /* 手機版每日更新（專案利率）
  * 用法：在「金融機構利率資訊通報系統（央）」任一頁按書籤「更新手機版」。
  * 流程：讀 GitHub 上的網站資料 → A8.1 找出有變動的專案 → A8.2 只抓新歷程與產品說明書 → 以電腦版（v3.7）相同規則重算 → 更新 index.html。
+ * v1.8：加抓 04 信用合作社（手機版總覽、新增、調整、統計不算信合社；查詢與覆核看得到）。
  * v1.7：自動下載只留完整版 TXT（CSV 改按鈕下載）；勾選地端時，自動比對區間從「地端上次完成抓取那天」起，補齊中間的異動。
  * v1.6：跑完自動下載「全機構專案利率明細彙整_完整版」TXT 與 CSV（需勾選同時更新地端），並可下載本次新抓的部分。
  * v1.5：開始前可修改「比對區間」，重新檢查某段期間有異動的專案（與抓取腳本快速模式相同）。
@@ -9,9 +10,9 @@
  */
 (async function () {
     'use strict';
-    const VERSION = '1.7';
+    const VERSION = '1.8';
     const FIXED_KEY = 'cbc-rate-daily-update';   // 權杖不能以明碼放上 GitHub（會被 GitHub 自動作廢），所以用固定金鑰包一層
-    const CONFIG_BOX = /*CONFIG_START*/{"salt":"Xtq7X4MoqBBwwic6JnaWcA==","iv":"+/fT6ngClhAD4s4E","ct":"NM5xFsTffIqOdGIQ4Cc/4y0ppy8swXJGjzEB4NmW54cxgd5eT6B6/ryBYxSP9r3iIIx3Qh/StNPU40XtjcCkzMEFS944hI/C09fZdNCO+PFNp2vygLxqviJut/iLWrhsrjs5K136NgisfVSgr41snIvRYDu3wWH5qdkaCeF3bgqhspPAGCOPxg4McppvX7nHHcovWNve4SoCZl0aQOS3hJqARYkQ6D6zaquF+0FvBYAuu7kaPi7vsPFjishJj7gjHXB815EP7omZZc1+mzlIIpHMjrH1SSOtEA=="}/*CONFIG_END*/;
+    const CONFIG_BOX = /*CONFIG_START*/{"salt":"6JDlC7B59j3f+Seyc5W7DQ==","iv":"27x/BR9J4p49KRAS","ct":"ez+bV+uDvwzeMb9ILhD1ntdXZMMpDCD2W9eklA9Y9PcVXJQr0Xfu4ksZVKbgVLdAyICpLZ8N5ccle36CBc/qT9TdP5WIXmFcVz74/FQXruLLa7UdwnsBpn9SjFlNHJt2ltU1do01c584R7EowwPWsS+8VfEs6XVI/fcfDMi3NFs8VUloGe8/7tqu6EWq67tC7X7/hHL7ad8dtqsba7jL9DEa1mo2PBM4W8dBqGVk78hmsv+x2lmA0sQZ2pZXDPap28/86spq8Liar5F3vHABLnfEGukN7iovTA=="}/*CONFIG_END*/;
     if (window.__cbcDailyRunning) { const p = document.getElementById('_cbc_daily_panel'); if (p) p.scrollIntoView(); return; }
     window.__cbcDailyRunning = true;
     try {
@@ -867,7 +868,7 @@
         var cat = { up: 'u', down: 'd' };
         var endN = r.isNoEndDate || /無/.test(r.endDateYMD || '') ? 99991231 : (r.endDateNum || ymdN(r.endDateYMD));
         return [
-          r.groupKey, r.bankCode, r.bankShortName, /外國|大陸/.test(r.bankType || '') ? 1 : 0, r.projectName || '',
+          r.groupKey, r.bankCode, r.bankShortName, /外國|大陸/.test(r.bankType || '') ? 1 : /信用合作社|信合社|^04/.test(r.bankType || '') ? 2 : 0, r.projectName || '',
           r.depositKind || '', r.depositPeriod || '', r.depositPeriodDesc || '', r.projectPurpose || '', r.projectPurposeDesc || '',
           r.objectScope || '', r.objectDesc || '', r.condition || '', r.conditionDesc || '', r.interestWay || '', r.interestWayDesc || '',
           r.startDateYMD || '', r.endDateYMD || '', endN, r.reportDateYMD || '', r.reportYM || '',
@@ -884,7 +885,7 @@
         var tgt = parseFloat(String(m[22] || '').replace(/[^0-9.-]/g, ''));
         var endY = m[17] || '';
         return {
-          groupKey: m[0], bankCode: m[1], bankShortName: m[2], bankType: m[3] ? '03-外國及大陸銀行在台分行' : '01A-本國銀行',
+          groupKey: m[0], bankCode: m[1], bankShortName: m[2], bankType: m[3] === 2 ? '04-信用合作社' : m[3] ? '03-外國及大陸銀行在台分行' : '01A-本國銀行',
           projectName: m[4], depositKind: m[5], depositPeriod: m[6], depositPeriodDesc: m[7], projectPurpose: m[8], projectPurposeDesc: m[9],
           objectScope: m[10], objectDesc: m[11], condition: m[12], conditionDesc: m[13], interestWay: m[14], interestWayDesc: m[15],
           startDateYMD: m[16], startDateNum: m[34] || 0, endDateYMD: endY, isNoEndDate: endY === '無訖日',
@@ -1818,14 +1819,14 @@
             if (!LOCAL.map.size) { LOCAL.on = false; LOCAL.note = '地端沒有資料（資料夾沒有「_資料庫/完整版_最新.csv」、瀏覽器資料庫也是空的），這次不更新地端。請先執行一次專案利率抓取腳本。'; log('⚠️ ' + LOCAL.note, '#fde68a'); }
         }
 
-        // ---------- 3. A8.2 起始頁與兩類銀行清單 ----------
+        // ---------- 3. A8.2 起始頁與三類機構清單（01A 本國銀行、03 外國及大陸銀行在台分行、04 信用合作社） ----------
         step('② 讀取機構類別與銀行清單…'); bar(5);
         const postUrl = new URL('/BIRCBC/BIRA82.aspx', location.origin).href;
         const startDoc = await getAndParse(postUrl);
         const typeSel = startDoc.getElementById('ctl00_ContentPlaceHolder1_drpListBKTYPE');
-        const types = Array.from(typeSel.options).filter(o => ['01A', '03'].includes(o.value.trim()))
+        const types = Array.from(typeSel.options).filter(o => ['01A', '03', '04'].includes(o.value.trim()))
             .map(o => ({ rawValue: o.value, code: o.value.trim(), text: o.textContent.replace(/[\s　]+/g, '') }));
-        if (!types.length) throw new Error('機構類別選單中找不到 01A／03');
+        if (!types.length) throw new Error('機構類別選單中找不到 01A／03／04');
         let curDoc = startDoc;
         if (startDoc.getElementById('ctl00_ContentPlaceHolder1_cbClosed')) {
             curDoc = await postAndParseWithCheck(postUrl, buildPostData(startDoc, { '__EVENTTARGET': 'ctl00$ContentPlaceHolder1$cbClosed', '__EVENTARGUMENT': '', 'ctl00$ContentPlaceHolder1$cbClosed': 'on' }));
@@ -1845,7 +1846,7 @@
             });
             curDoc = d;
         }
-        log(`01A／03 共 ${bankInfo.size} 家銀行`);
+        log(`01A／03／04 共 ${bankInfo.size} 家機構`);
 
         // ---------- 4. 讀 A8.1 專案清單，找出有變動的專案 ----------
         const a81Url = new URL('/BIRCBC/BIRA81.aspx', location.origin).href;
@@ -1893,18 +1894,19 @@
             else if (inRange(r.lastMod)) { todo.set(k, r); cRecent++; }
         }
         if (LOCAL.on) {
-            let ln = 0, lc = 0;
+            let ln = 0, lc = 0, lnb = 0;
+            const lBanks = new Set(Array.from(LOCAL.latest.keys()).map(x => x.split('_')[0]));
             for (const [k, r] of a81) {
                 const lm = LOCAL.latest.get(k);
                 if (lm === r.lastMod) continue;
-                if (!lm) ln++; else lc++;
+                if (!lm) { if (lBanks.has(k.split('_')[0])) ln++; else lnb++; } else lc++;
                 if (!todo.has(k)) todo.set(k, r);
             }
             if (ln > Math.max(50, LOCAL.latest.size * 0.1)) {
                 LOCAL.on = false; LOCAL.note = `地端資料缺 ${ln} 個專案，落後太多，這次不更新地端（請先執行一次專案利率抓取腳本「快速」模式）。`;
                 log('⚠️ ' + LOCAL.note, '#fde68a');
                 for (const [k, r] of Array.from(todo)) { if (!(!groups.has(k) || latestMod.get(k) !== r.lastMod || inRange(r.lastMod))) todo.delete(k); }
-            } else if (ln || lc) log(`地端另需補抓：新專案 ${ln}、有異動 ${lc}（合計要檢查 ${todo.size} 個專案）`);
+            } else if (ln || lc || lnb) log(`地端另需補抓：新專案 ${ln}、有異動 ${lc}${lnb ? `、第一次抓的機構（如信用合作社）${lnb} 個專案` : ''}（合計要檢查 ${todo.size} 個專案）`);
             // 地端有、A8.1 已沒有的專案 → 已從系統刪除
             const lGone = Array.from(LOCAL.byProj.keys()).filter(k => !a81.has(k) && bankInfo.has(k.split('_')[0]));
             if (LOCAL.on && lGone.length > MAX_DELETE_PROJ) log(`⚠️ 地端消失的專案超過 ${MAX_DELETE_PROJ} 個，疑似讀取異常，本次不刪除`, '#fca5a5');
