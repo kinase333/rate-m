@@ -1406,20 +1406,22 @@ function bankStats(){
     else if(!useR){var inM=g.filter(function(x){return x[CI]>1&&x[RYM]===m});if(inM.length){s.aj++;if(inM.some(function(x){return x[CA]==='u'}))s.up++;else if(inM.some(function(x){return x[CA]==='d'}))s.dn++}}
   });
   // 月報月份：調整件數以月報清單為準（與總覽一致）
-  if(useR)adjOf(m).list.forEach(function(a){var g=a.g||groups.get(a.r&&a.r[G]);var bc=g&&g[0]?g[0][BC]:null;var s=bc&&out[bc];if(!s)return;s.aj++;if(a.c==='u')s.up++;else if(a.c==='d')s.dn++});
+  if(useR)adjOf(m).list.forEach(function(a){var g=a.g||groups.get(a.r&&a.r[G]);var bc=g&&g[0]?g[0][BC]:null;var s=bc&&out[bc];if(!s)return;if(!fOnly(a.r||(g&&g[g.length-1]),g))return;s.aj++;if(a.c==='u')s.up++;else if(a.c==='d')s.dn++});
   return out;
 }
 function renderBankList(){
   var bs=bankStats(),q=S.q.trim().toLowerCase();
   var list=Object.keys(bs).map(function(k){return bs[k]}).filter(function(b){
     if(F.type!==''&&String(b.fx)!==F.type)return false;
+    if(F.bank&&F.bank!=='ALL'&&b.code!==F.bank)return false;
+    if(fCount()>0&&!(S.incl?b.all:(b.act||b.nw||b.aj)))return false; // 有篩選條件時，沒有符合專案的銀行不列出
     return !q||(b.name+' '+b.code).toLowerCase().indexOf(q)>=0});
   var key=S.bankSort;
   list.sort(function(a,b){return key==='nw'?b.nw-a.nw||b.aj-a.aj:key==='aj'?b.aj-a.aj||b.nw-a.nw:key==='max'?(b.max||0)-(a.max||0):key==='code'?a.code.localeCompare(b.code):b.act-a.act});
   var tot={act:0,nw:0,aj:0};list.forEach(function(b){tot.act+=b.act;tot.nw+=b.nw;tot.aj+=b.aj});
   var html='<div class="list-meta"><span><b class="num">'+list.length+'</b> 家　'+inclLab()+' '+fmt(tot.act)+' 件、本月新增 '+tot.nw+'、調整 '+tot.aj+'</span>'+
     '<select data-f2="bankSort" aria-label="排序"><option value="act"'+(key==='act'?' selected':'')+'>專案數多 → 少</option><option value="nw"'+(key==='nw'?' selected':'')+'>本月新增多</option><option value="aj"'+(key==='aj'?' selected':'')+'>本月調整多</option><option value="max"'+(key==='max'?' selected':'')+'>最高利率</option><option value="code"'+(key==='code'?' selected':'')+'>銀行代號</option></select></div>';
-  if(!q||'全體銀行全部銀行'.indexOf(q)>=0){var ta={act:0,nw:0,aj:0,max:null,kinds:{},n:0};Object.keys(bs).forEach(function(k){var b=bs[k];if(F.type!==''&&String(b.fx)!==F.type)return;if(!b.all)return;ta.n++;ta.act+=b.act;ta.nw+=b.nw;ta.aj+=b.aj;if(b.max!=null&&(ta.max==null||b.max>ta.max))ta.max=b.max;KINDS.forEach(function(k2){if(b.kinds[k2])ta.kinds[k2]=(ta.kinds[k2]||0)+b.kinds[k2]})});
+  if(!q||'全體銀行全部銀行'.indexOf(q)>=0){var ta={act:0,nw:0,aj:0,max:null,kinds:{},n:0};Object.keys(bs).forEach(function(k){var b=bs[k];if(F.type!==''&&String(b.fx)!==F.type)return;if(F.bank&&F.bank!=='ALL'&&b.code!==F.bank)return;if(!(S.incl?b.all:(b.act||b.nw||b.aj)))return;ta.n++;ta.act+=b.act;ta.nw+=b.nw;ta.aj+=b.aj;if(b.max!=null&&(ta.max==null||b.max>ta.max))ta.max=b.max;KINDS.forEach(function(k2){if(b.kinds[k2])ta.kinds[k2]=(ta.kinds[k2]||0)+b.kinds[k2]})});
     var tkd=KINDS.filter(function(k){return ta.kinds[k]}).map(function(k){return '<span class="drs"'+drA({bank:'ALL',kind:k})+'>'+k+' '+fmt(ta.kinds[k])+'</span>'}).join('　');
     html+='<button class="item bank-it all-it" data-bank="ALL"><div class="hd"><span class="bank" style="font-size:16.5px">全體銀行</span><span class="tag">'+(F.type==='1'?'外國及大陸銀行':F.type==='2'?'信用合作社':F.type==='0'?'本國銀行':'彙總')+'</span><span style="margin-left:auto">'+ta.n+' 家</span></div>'+
       '<div class="bstats"><div><b class="num"><span class="drs"'+drA({bank:'ALL'})+'>'+fmt(ta.act)+'</span></b><span>'+inclLab()+'</span></div><div><b class="num" style="color:var(--new)"><span class="drs"'+drA({q:'new',bank:'ALL'})+'>'+ta.nw+'</span></b><span>本月新增</span></div><div><b class="num"'+(ta.aj?' style="color:var(--up)"':'')+'><span class="drs"'+drA({q:'adj',bank:'ALL'})+'>'+ta.aj+'</span></b><span>本月調整</span></div><div><b class="num">'+(ta.max==null?'—':fmtRate(ta.max)+'<small>%</small>')+'</b><span>最高利率</span></div></div>'+
@@ -1447,10 +1449,11 @@ function drill(o){
 function bankSummary(code){
   var end=mEnd(S.month),m=S.month,act=[],all=0,nw=[],aj=[],fx=0;
   var ALL=code==='ALL',nb={},inB=function(c){return ALL||c===code};
-  AG.forEach(function(g){var l=latestAsOf(g,m);if(!l||!inB(l[BC])||!fOnly(l,g))return;all++;fx=l[BT];nb[l[BC]]=1;
+  AG.forEach(function(g){var l=latestAsOf(g,m);if(!l||!inB(l[BC])||!fOnly(l,g))return;all++;fx=l[BT];if(S.incl)nb[l[BC]]=1;
     if(S.incl||activeAt(g,m))act.push(l);
     if(g[0][RYM]===m)nw.push(l);else if(!(m===D.targetMonth&&D.rptAdj&&D.rptAdj.length)&&g.some(function(x){return x[CI]>1&&x[RYM]===m}))aj.push(l)});
   if(m===D.targetMonth&&D.rptAdj&&D.rptAdj.length)adjOf(m).list.forEach(function(a){if(a.r&&inB(a.r[BC])&&fOnly(a.r,a.g||AG.get(a.r[G])))aj.push(a.r)});
+  if(!S.incl)act.concat(nw,aj).forEach(function(r){nb[r[BC]]=1}); // 家數與銀行清單一致：只算有有效／新增／調整案件的銀行
   var kt=KINDS.concat(['其他']).map(function(k){var a=act.filter(function(r){return (KINDS.indexOf(r[KD])>=0?r[KD]:'其他')===k});if(!a.length)return '';
     var rs=a.map(function(r){return r[RT]}).filter(function(v){return v!=null});var mx=Math.max.apply(null,rs),mn=Math.min.apply(null,rs);
     var hh=a.filter(function(r){return r[RT]!=null&&r[RT]>=S.th}).length;var kk=k==='其他'?null:k;return '<tr><td>'+k+'</td><td class="num">'+(kk?drN({bank:code,kind:kk},a.length):a.length)+'</td><td class="num">'+(rs.length?fmtRate(mn)+(mx!==mn?'～'+fmtRate(mx):''):'—')+'</td><td class="num"'+(hh?' style="color:var(--up)"':'')+'>'+(kk?drN({bank:code,kind:kk,hi:1},hh,'u'):hh)+'</td></tr>'}).join('');
