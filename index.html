@@ -322,6 +322,80 @@ details.man summary{cursor:pointer;font-weight:700;padding:12px 0;font-size:15.5
   .sheet{max-height:94vh;max-height:94dvh}
   .hero-rate .rate b{font-size:28px}
 }
+/* ===== 平板滿版（直向／橫向）；手機與列印、PDF 不受影響 ===== */
+@media screen and (min-width:700px) and (min-height:561px){
+  .top{display:flex;align-items:center;gap:16px;padding:calc(8px + var(--safe-t)) max(20px,env(safe-area-inset-right)) 8px max(20px,env(safe-area-inset-left))}
+  .month-row{order:0;margin:0 0 0 -10px;flex:0 0 auto}
+  .month-label{min-width:7.2em}
+  .month-label .roc{font-size:26px}
+  .top-row{order:1;flex:1;min-width:0;gap:10px}
+  .app-name{font-size:15px;text-align:left}
+  .icon-btn{height:40px;padding:0 14px;font-size:15px}
+  main{max-width:none;margin:0;padding:16px max(20px,env(safe-area-inset-right)) 16px max(20px,env(safe-area-inset-left))}
+  main .toolbar{margin:-16px -20px 10px;padding:12px 20px 10px}
+  .view.on,#findRes{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 14px}
+  main .view.on>.item,main #findRes>.item{align-self:stretch;margin-bottom:12px}
+  main .view.on>.item,main #findRes>.item,main .view.on>.chart-card,main .kpi{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+  main .view.on>.item>*,main #findRes>.item>*,main .view.on>.chart-card>*{flex:none}
+  main .view.on>.item>.row,main #findRes>.item>.row{margin-top:auto}
+  main .view.on>.chart-card{align-self:stretch}
+  .chart-card .readout{margin-top:auto}
+  main .tapcard .tapmore{margin-top:auto}
+  .item .name{font-size:16.5px}
+  .chips{flex-wrap:wrap;overflow:visible}
+  .kpi .val{font-size:36px}
+  main .lede{font-size:17.5px}
+  .nav button{height:66px;font-size:14px}
+  body{padding-bottom:calc(74px + var(--safe-b))}
+  .fpanel:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}
+  .fpanel>*{margin-top:0 !important}
+  .fpanel>.seg,.fpanel>.seg2{flex:1 1 210px;max-width:340px}
+  .fpanel>.chips{flex:0 1 auto}
+  /* 總覽：六欄骨架，直向兩欄、橫向儀表板 */
+  main>#v-home.on{grid-template-columns:repeat(6,minmax(0,1fr))}
+  main>#v-home.on>.chart-card{grid-column:span 3;margin-bottom:14px}
+  main>#v-home.on>#c1{grid-column:1/-1}
+  main>#v-home.on>.item{grid-column:span 3}
+  main>#v-home.on>.item:last-child{grid-column:1/-1}
+  main .kpis{gap:14px;margin-top:14px}
+  .sheet{max-width:none;left:20px;right:20px;margin:0 auto;max-height:90vh;max-height:90dvh}
+}
+@media screen and (min-width:960px) and (min-height:561px) and (orientation:landscape){
+  /* 左側導覽列 */
+  body{padding-left:calc(92px + env(safe-area-inset-left,0px));padding-bottom:var(--safe-b)}
+  .nav,.nav.n5{top:0;right:auto;width:calc(92px + env(safe-area-inset-left,0px));padding:calc(10px + var(--safe-t)) 8px var(--safe-b) calc(8px + env(safe-area-inset-left,0px));grid-template-columns:1fr;align-content:start;gap:8px;background:var(--hdr);border:0;border-right:1px solid rgba(255,255,255,.14)}
+  .nav button{height:74px;border-radius:14px;color:rgba(255,255,255,.72)}
+  .nav button[aria-selected="true"]{background:rgba(255,255,255,.16);color:#fff}
+  .nav button[aria-selected="true"]::before{display:none}
+  .nav button svg{width:26px;height:26px}
+  .top{padding-left:20px}
+  main{padding-left:20px}
+  .toast{bottom:28px}
+  /* 總覽儀表板 */
+  main>#v-home.on{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:auto auto 1fr}
+  main>#v-home.on>.hA{grid-area:1/1/2/8}
+  main>#v-home.on>.lede{grid-area:2/1/3/8}
+  main>#v-home.on>.kpis{grid-area:3/1/4/8;grid-template-columns:1fr 1fr;align-self:stretch}
+  main>#v-home.on>.hB{grid-area:1/8/2/13}
+  main>#v-home.on>.th-card{grid-area:2/8/4/13}
+  main>#v-home.on>.hA,main>#v-home.on>.hB{margin-top:4px;align-self:end}
+  main .kpi{padding:16px 18px}
+  main .kpi .val{font-size:44px;margin-top:8px}
+  main .kpi .lab{font-size:15px}
+  main .kpi .foot{font-size:14px;margin-top:8px}
+  main>#v-home.on>.chart-card,main>#v-home.on>#c1{grid-column:span 4}
+  main>#v-home.on>.hS~.chart-card{grid-column:span 6}
+  main>#v-home.on>.item{grid-column:span 4}
+  main>#v-home.on>.item:nth-last-child(-n+2),main>#v-home.on>.item:last-child{grid-column:span 6}
+  /* 單一銀行：摘要在左、趨勢圖在右 */
+  main #findRes>.bank-sum:has(+.chart-card){grid-column:1/-2;align-self:stretch;margin-bottom:12px}
+  main #findRes>.bank-sum:has(+.chart-card)+.chart-card{grid-column:-2/-1;align-self:stretch;margin-bottom:12px}
+  /* 詳細資料、篩選：右側滿高面板 */
+  .sheet{top:0;bottom:0;left:auto;right:0;margin:0;width:min(640px,54vw);max-height:none;border-radius:18px 0 0 18px;transform:translateX(105%)}
+  .sheet-hd{border-radius:18px 0 0 0;padding-top:calc(14px + var(--safe-t))}
+  .sheet-bd{flex:1}
+  .grip{display:none}
+}
 .rv-ct{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px;font-size:14.5px;display:grid;gap:4px}
 .rv-ct .rv-bk{font-size:12.5px;color:var(--muted)}
 .rv-ct>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
@@ -1063,7 +1137,7 @@ var mEnd=function(ym){var p=ym.split('-');var d=new Date(+p[0],+p[1],0).getDate(
 var addM=function(ym,k){var p=ym.split('-');var t=(+p[0])*12+(+p[1])-1+k;return Math.floor(t/12)+'-'+('0'+(t%12+1)).slice(-2)};
 var clean=function(s){s=String(s||'').trim();return s==='無'||s==='-'?'':s};
 
-var D,groups,AG,months,banks,S={findOpen:false,findMode:'bank',th:(function(){try{var v=parseFloat(localStorage.getItem('cbc_th'));return isFinite(v)?v:2}catch(e){return 2}})(),newTh:false,view:'home',month:'',newKind:'',newScope:'',newSort:'rate',adjCat:'',q:'',fStatus:'act',fKind:'',fBank:'',fScope:'',fSort:'rate',bankSort:'act',newBank:'',adjBank:'',findLimit:60,newLimit:60};
+var D,groups,AG,months,banks,S={findOpen:window.innerWidth>=700&&window.innerHeight>=561,findMode:'bank',th:(function(){try{var v=parseFloat(localStorage.getItem('cbc_th'));return isFinite(v)?v:2}catch(e){return 2}})(),newTh:false,view:'home',month:'',newKind:'',newScope:'',newSort:'rate',adjCat:'',q:'',fStatus:'act',fKind:'',fBank:'',fScope:'',fSort:'rate',bankSort:'act',newBank:'',adjBank:'',findLimit:60,newLimit:60};
 
 function toast(t){var e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(function(){e.classList.remove('on')},2600)}
 
@@ -1151,7 +1225,7 @@ function niceMax(v){if(v<=0)return 1;var p=Math.pow(10,Math.floor(Math.log10(v))
 function chart(o){
   o.bars.forEach(function(b){if(b.color.indexOf('--')===0)b.color=cv(b.color)});if(o.line&&o.line.color.indexOf('--')===0)o.line.color=cv(o.line.color);
   // o:{id,labels[],bars:[{name,color,vals}],stack:boolean,line:{name,color,vals},readout:fn(i)}
-  var W=340,H=196,n=o.labels.length;
+  var W=o.w||340,H=o.w?230:196,n=o.labels.length;
   var bmax=0;for(var i=0;i<n;i++){var s=0,m=0;o.bars.forEach(function(b){var v=b.vals[i]||0;s+=v;m=Math.max(m,v)});bmax=Math.max(bmax,o.stack?s:m)}
   var by=niceMax(bmax*1.08),svg='';
   var lvAll=o.line?o.line.vals.filter(function(v){return v!=null}):[];var cwid=function(v){return fmt(Math.round(v)).length*5.9+8};
@@ -1183,6 +1257,11 @@ function chart(o){
 function windowMonths(ym,n){var a=[];for(var i=n-1;i>=0;i--)a.push(addM(ym,-i));return a}
 
 // ---------- 總覽 ----------
+// 平板判斷：直向、橫向各有版面；轉向時重畫
+function isTab(){return innerWidth>=700&&innerHeight>=561}
+function isTabL(){return isTab()&&innerWidth>=960&&innerWidth>innerHeight}
+function isTabP(){return isTab()&&!isTabL()}
+function wideC(){return isTabP()&&!PR.light?620:0}
 function renderHome(){
   var m=S.month,h=D.hist[hkey(m)]||{},isT=m===D.targetMonth;
   var nw=newOf(m),aj=adjOf(m),act=activeOf(m);
@@ -1201,7 +1280,7 @@ function renderHome(){
   }
   var sg=function(x){return x>0?'增加 '+fmt(x):x<0?'減少 '+fmt(-x):'持平'};
   var NW=function(x){return '<span class="nw">'+x+'</span>'};
-  var html='<h2 class="sec">本月重點</h2><div class="lede">'+roc(m)+'底全體銀行有效專案'+(postT?'預估':'')+'計'+NW(' <b class="num">'+fmt(aCnt)+'</b> 件')+(dA!=null?'，'+NW('較上月'+sg(dA)+(dA?' 件':'')):'')+(aNow!=null?'（今天有效 '+fmt(aNow)+' 件）':'')+'；'+NW('本月新增 <b class="num"><span class="drs" data-st="new" data-stm="'+m+'" role="button">'+fmt(nCnt)+'</span></b> 件')+(h.e!=null&&!postT?'、'+NW('結束 <b class="num"><span class="drs" data-endm="'+m+'" role="button">'+fmt(h.e)+'</span></b> 件'):eProj!=null?'、'+NW('預計結束 <b class="num"><span class="drs" data-endm="'+m+'" role="button">'+fmt(eProj)+'</span></b> 件'):'')+'，'+NW('另調整 <b class="num"><span class="drs" data-st="adj" data-stm="'+m+'" role="button">'+fmt(jCnt)+'</span></b> 件')+'（'+NW('調升 <span class="u num drs" data-st="adj" data-stm="'+m+'" data-stc="u" role="button">'+fmt(u)+'</span> 件')+'、'+NW('調降 <span class="d num drs" data-st="adj" data-stm="'+m+'" data-stc="d" role="button">'+fmt(d)+'</span> 件')+'、'+NW('其他 <span class="num drs" data-st="adj" data-stm="'+m+'" data-stc="o" role="button">'+fmt(o)+'</span> 件')+'）。'+(top?'<div class="lede-2">新增專案最高利率為'+esc(top[BK])+'「'+esc(top[NM])+'」'+NW('<b class="num">'+fmtRate(top[RT])+'%</b>')+'。</div>':'')+(postT?'<div class="lede-note">註：本月尚未結算，月底有效與預計結束件數依目前資料推估；專案迄日在本月者（如 12/31 到期）計入本月結束。</div>':'')+'</div>';
+  var html='<h2 class="sec hA">本月重點</h2><div class="lede">'+roc(m)+'底全體銀行有效專案'+(postT?'預估':'')+'計'+NW(' <b class="num">'+fmt(aCnt)+'</b> 件')+(dA!=null?'，'+NW('較上月'+sg(dA)+(dA?' 件':'')):'')+(aNow!=null?'（今天有效 '+fmt(aNow)+' 件）':'')+'；'+NW('本月新增 <b class="num"><span class="drs" data-st="new" data-stm="'+m+'" role="button">'+fmt(nCnt)+'</span></b> 件')+(h.e!=null&&!postT?'、'+NW('結束 <b class="num"><span class="drs" data-endm="'+m+'" role="button">'+fmt(h.e)+'</span></b> 件'):eProj!=null?'、'+NW('預計結束 <b class="num"><span class="drs" data-endm="'+m+'" role="button">'+fmt(eProj)+'</span></b> 件'):'')+'，'+NW('另調整 <b class="num"><span class="drs" data-st="adj" data-stm="'+m+'" role="button">'+fmt(jCnt)+'</span></b> 件')+'（'+NW('調升 <span class="u num drs" data-st="adj" data-stm="'+m+'" data-stc="u" role="button">'+fmt(u)+'</span> 件')+'、'+NW('調降 <span class="d num drs" data-st="adj" data-stm="'+m+'" data-stc="d" role="button">'+fmt(d)+'</span> 件')+'、'+NW('其他 <span class="num drs" data-st="adj" data-stm="'+m+'" data-stc="o" role="button">'+fmt(o)+'</span> 件')+'）。'+(top?'<div class="lede-2">新增專案最高利率為'+esc(top[BK])+'「'+esc(top[NM])+'」'+NW('<b class="num">'+fmtRate(top[RT])+'%</b>')+'。</div>':'')+(postT?'<div class="lede-note">註：本月尚未結算，月底有效與預計結束件數依目前資料推估；專案迄日在本月者（如 12/31 到期）計入本月結束。</div>':'')+'</div>';
   html+='<div class="kpis">'+
     '<button class="kpi" data-go="find"><span class="go">›</span><div class="lab"><i style="background:var(--act)"></i>有效專案</div><div class="val num">'+fmt(aCnt)+'<small>件</small></div><div class="foot">'+(postT?'月底預估'+(dA!=null?'，較上月 <b class="'+(dA>0?'u':dA<0?'d':'')+'">'+(dA>0?'+':'')+fmt(dA)+'</b> 件':'')+(aNow!=null?'<br>今天有效 '+fmt(aNow)+' 件':''):dA!=null?'較上月 <b class="'+(dA>0?'u':dA<0?'d':'')+'">'+(dA>0?'+':'')+fmt(dA)+'</b> 件':'月底尚未到期')+'</div></button>'+
     '<button class="kpi" data-st="new" data-stm="'+m+'"><span class="go">›</span><div class="lab"><i style="background:var(--new)"></i>新增專案</div><div class="val num">'+fmt(nCnt)+'<small>件</small></div><div class="foot">'+(ph.n!=null?'上月 '+fmt(ph.n)+' 件':'依申報日統計')+'</div></button>'+
@@ -1216,7 +1295,7 @@ function renderHome(){
   var hv=function(k){return wm.map(function(x){var v=D.hist[hkey(x)][k];return v==null?null:v})};
   var charts=[];
   if(wm.length){
-    var c1=chart({id:'c1',title:'近 12 個月專案件數',unit:'單位：件',labels:labels,bars:[{name:'新增',color:'--new',vals:hv('n')},{name:'結束',color:'#D69E2E',vals:hv('e')}],line:{name:'流通',color:'--act',vals:hv('a')},
+    var c1=chart({id:'c1',w:wideC(),title:'近 12 個月專案件數',unit:'單位：件',labels:labels,bars:[{name:'新增',color:'--new',vals:hv('n')},{name:'結束',color:'#D69E2E',vals:hv('e')}],line:{name:'流通',color:'--act',vals:hv('a')},
       readout:function(i){var x=D.hist[hkey(wm[i])];return '<b>'+roc(wm[i])+'</b>　新增 <b>'+(x.n?'<span class="drs" data-st="new" data-stm="'+wm[i]+'" role="button">'+fmt(x.n)+'</span>':fmt(x.n))+'</b>　結束 <b>'+(x.e?'<span class="drs" data-endm="'+wm[i]+'" role="button">'+fmt(x.e)+'</span>':fmt(x.e))+'</b>　流通 <b>'+fmt(x.a)+'</b> 件'}});
     var c2=chart({id:'c2',title:'近 12 個月調整件數',unit:'單位：件',stack:true,labels:labels,bars:[{name:'調升',color:'#C62828',vals:hv('u')},{name:'調降',color:'#1E7B4A',vals:hv('d')},{name:'其他',color:'#A7B1BB',vals:hv('o')}],
       readout:function(i){var x=D.hist[hkey(wm[i])];return '<b>'+roc(wm[i])+'</b>　調整 <b>'+(x.j?'<span class="drs" data-st="adj" data-stm="'+wm[i]+'" role="button">'+fmt(x.j)+'</span>':fmt(x.j))+'</b> 件（調升 '+fmt(x.u)+'、調降 '+fmt(x.d)+'、其他 '+fmt(x.o)+'）'}});
@@ -1229,7 +1308,7 @@ function renderHome(){
   if(nw.length){
     var kc={};nw.forEach(function(r){var k=KINDS.indexOf(r[KD])>=0?r[KD]:'其他';kc[k]=(kc[k]||0)+1});
     var mx=Math.max.apply(null,Object.keys(kc).map(function(k){return kc[k]}));
-    html+='<h2 class="sec">本月新增專案結構</h2><div class="card chart-card"><div class="chart-title">依存款種類</div><div class="chart-unit">單位：件</div>'+KINDS.concat(['其他']).filter(function(k){return kc[k]}).map(function(k){return '<div class="hbar"><span>'+k+'</span><div class="bar" style="width:'+(kc[k]/mx*100)+'%"></div><span class="v num">'+kc[k]+'</span></div>'}).join('')+'</div>';
+    html+='<h2 class="sec hS">本月新增專案結構</h2><div class="card chart-card"><div class="chart-title">依存款種類</div><div class="chart-unit">單位：件</div>'+KINDS.concat(['其他']).filter(function(k){return kc[k]}).map(function(k){return '<div class="hbar"><span>'+k+'</span><div class="bar" style="width:'+(kc[k]/mx*100)+'%"></div><span class="v num">'+kc[k]+'</span></div>'}).join('')+'</div>';
     var bc={};nw.forEach(function(r){bc[r[BK]]=(bc[r[BK]]||0)+1});var bt=Object.keys(bc).sort(function(a,b){return bc[b]-bc[a]}).slice(0,6);var bm=bc[bt[0]];
     html+='<div class="sp"></div><button class="card chart-card tapcard" data-nbs="1"><div class="chart-title">新增件數較多的銀行</div><div class="chart-unit">單位：件（前 6 名）</div>'+bt.map(function(b){return '<div class="hbar"><span>'+esc(b)+'</span><div class="bar" style="width:'+(bc[b]/bm*100)+'%;background:#4A7FB8"></div><span class="v num">'+bc[b]+'</span></div>'}).join('')+'<div class="tapmore">看全部 '+Object.keys(bc).length+' 家銀行件數 ›</div></button>';
     var hi=nw.slice().sort(function(a,b){return (b[RT]||0)-(a[RT]||0)}).slice(0,5);
@@ -1245,7 +1324,7 @@ function thCard(m,nw){
   var rows=KINDS.map(function(k){var a=act.filter(function(r){return r[KD]===k}),h=a.filter(function(r){return r[RT]!=null&&r[RT]>=th}),n=nw.filter(function(r){return r[KD]===k&&r[RT]!=null&&r[RT]>=th});return {k:k,a:a.length,h:h.length,n:n.length,nt:nw.filter(function(r){return r[KD]===k}).length}});
   var tot={k:'合計',a:act.length,h:act.filter(function(r){return r[RT]!=null&&r[RT]>=th}).length,n:nw.filter(function(r){return r[RT]!=null&&r[RT]>=th}).length,nt:nw.length};
   var cell=function(go,k,v,base){return '<button class="thc'+(v?'':' z')+'" data-thgo="'+go+'" data-kind="'+esc(k)+'"><b class="num">'+fmt(v)+'</b>'+(base?'<small class="num">'+(base?Math.round(v/base*100):0)+'%</small>':'')+'</button>'};
-  return '<h2 class="sec">利率門檻分析<small>門檻可自行調整</small></h2><div class="card th-card">'+
+  return '<h2 class="sec hB">利率門檻分析<small>門檻可自行調整</small></h2><div class="card th-card">'+
     '<div class="th-ctl"><span>最高利率 ≥</span><button class="th-step" data-thstep="-0.05" aria-label="降低門檻">−</button><input id="thIn" class="num" type="number" inputmode="decimal" step="0.05" min="0" value="'+fmtTh()+'" aria-label="利率門檻"><button class="th-step" data-thstep="0.05" aria-label="提高門檻">＋</button><span>%</span></div>'+
     inclChips()+'<div class="th-quick">'+[1,1.5,2,2.5,3].map(function(v){return '<button class="chip" data-thset="'+v+'" aria-pressed="'+(Math.abs(S.th-v)<1e-9)+'">'+v+'%</button>'}).join('')+'</div>'+
     '<table class="ttbl"><thead><tr><th>存款種類</th><th>'+(S.incl?'全部專案<br>（含結案）':'有效案件')+'</th><th>利率≥'+fmtTh()+'%<br><small>（占比）</small></th><th>本月新增<br>利率≥'+fmtTh()+'%</th></tr></thead><tbody>'+
@@ -1471,7 +1550,7 @@ function bankSummary(code){
   AG.forEach(function(g){if(!inB(g[0][BC]))return;var gl=latestAsOf(g,m)||g[g.length-1];if(!fOnly(gl,g))return;var i0=wm.indexOf(g[0][RYM]);if(i0>=0)nv[i0]++;
     var seen={};g.forEach(function(x){if(x[CI]>1&&x[RYM]!==g[0][RYM]){var i=wm.indexOf(x[RYM]);if(i>=0&&!seen[i]){seen[i]=1;av[i]++}}})});
   var labels=wm.map(function(x,i){var p=x.split('-');return {m:(+p[1])+'月',y:(i===0||+p[1]===1)?(p[0]-1911)+'年':''}});
-  var ch=chart({id:'cb',title:'近 12 個月新增與調整件數',unit:'單位：件',labels:labels,bars:[{name:'新增',color:'--new',vals:nv},{name:'調整',color:'#C62828',vals:av}],
+  var ch=chart({id:'cb',w:wideC(),title:'近 12 個月新增與調整件數',unit:'單位：件',labels:labels,bars:[{name:'新增',color:'--new',vals:nv},{name:'調整',color:'#C62828',vals:av}],
     readout:function(i){return '<b>'+roc(wm[i])+'</b>　新增 <b>'+nv[i]+'</b> 件　調整 <b>'+av[i]+'</b> 件'}});
   var name=bankName(code);
   var html='<div class="bank-sum"><div class="bs-hd"><div><div class="bs-name">'+esc(name)+'</div><div class="bs-sub">'+(ALL?Object.keys(nb).length+' 家'+(F.type==='2'?'信合社':'銀行'):code+'　'+(fx===1?'外國及大陸銀行':fx===2?'信用合作社':'本國銀行'))+'　截至'+roc(m)+(function(){var n=fCount()-(F.bank?1:0);return n>0?'<span class="tag fx" style="margin-left:6px">已套用 '+n+' 項篩選</span>':''})()+'</div></div><button class="x" data-rm="bank" aria-label="取消銀行篩選">✕</button></div>'+
@@ -1812,6 +1891,7 @@ function showPdfDlg(){
 function hidePdfDlg(){$('#pdfDlg').hidden=true;$('#pdfDlg').innerHTML=''}
 var PR={busy:false};
 function forceLight(on){
+  PR.light=on;
   if(on){document.documentElement.setAttribute('data-theme','light');document.documentElement.style.setProperty('--z',1)}
   else applyLook();
   var keep=window.scrollY;renderHome();renderNew();renderAdj();renderFind();renderRev();window.scrollTo(0,keep);
@@ -2136,14 +2216,14 @@ $('#btnQR').addEventListener('click',showQR);
 $('#pdfIn').addEventListener('change',function(){if(this.files&&this.files.length)linkPdf(this.files);this.value=''});
 $('#fileIn').addEventListener('change',function(){if(this.files[0])importFile(this.files[0]);this.value=''});
 // 抽屜下滑關閉
-(function(){var y0=null,sh=$('#sheet');$('#sheetHd').addEventListener('touchstart',function(e){y0=e.touches[0].clientY},{passive:true});
+(function(){var y0=null,sh=$('#sheet');$('#sheetHd').addEventListener('touchstart',function(e){y0=isTabL()?null:e.touches[0].clientY},{passive:true});
   $('#sheetHd').addEventListener('touchmove',function(e){if(y0==null)return;var dy=e.touches[0].clientY-y0;if(dy>0)sh.style.transform='translateY('+dy+'px)'},{passive:true});
   $('#sheetHd').addEventListener('touchend',function(e){if(y0==null)return;var dy=e.changedTouches[0].clientY-y0;sh.style.transform='';y0=null;if(dy>90)closeSheet()})})();
 
 // ---------- 啟動 ----------
 applyLook();
 function topH(){document.documentElement.style.setProperty('--toph',document.querySelector('.top').offsetHeight+'px')}
-topH();window.addEventListener('resize',topH);
+topH();var tabMode=isTabL()?'L':isTabP()?'P':'';window.addEventListener('resize',function(){topH();var t=isTabL()?'L':isTabP()?'P':'';if(t!==tabMode){tabMode=t;if(D){renderHome();renderFind()}}markLong()});
 (async function(){
   EMB=JSON.parse(document.getElementById('cbcData').textContent);
   FULL=EMB.d||EMB.pub||EMB;FULL.full=true;PWH=EMB.pwh||await sha('Aa123456');PWH2=EMB.pwh2||await sha('Aa123456');
